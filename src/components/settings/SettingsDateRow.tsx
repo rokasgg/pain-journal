@@ -1,17 +1,13 @@
 import type { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { useState } from 'react';
-import { Pressable, Text, useColorScheme } from 'react-native';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { Pressable, Text } from 'react-native';
 
 import { SettingsRow } from '@/components/settings/SettingsRow';
+import { AppDatePicker } from '@/components/ui/AppDatePicker';
 import { currentDateFnsLocale } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { colors } from '@/lib/theme';
 import { haptics } from '@/utils/haptics';
-
-// Native picker locale per app locale, so month names match the UI language.
-const PICKER_LOCALES = { en: 'en-GB', lt: 'lt-LT' } as const;
 
 export interface SettingsDateRowProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -49,8 +45,7 @@ export function SettingsDateRow({
   disabled = false,
   isLast,
 }: SettingsDateRowProps) {
-  const { t, locale } = useTranslation();
-  const isDark = useColorScheme() === 'dark';
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const date = value ? parseISO(value) : null;
   const dateLocale = currentDateFnsLocale();
@@ -100,20 +95,13 @@ export function SettingsDateRow({
         disabled={disabled}
         isLast={isLast}
       />
-      <DateTimePickerModal
+      <AppDatePicker
         isVisible={isOpen}
         mode="date"
         display="inline"
         date={date ?? maximumDate ?? new Date()}
         minimumDate={minimumDate}
         maximumDate={maximumDate}
-        locale={PICKER_LOCALES[locale]}
-        confirmTextIOS={t('injuryInfo.confirmDate')}
-        cancelTextIOS={t('common.cancel')}
-        accentColor={colors.accent}
-        buttonTextColorIOS={colors.accent}
-        isDarkModeEnabled={isDark}
-        themeVariant={isDark ? 'dark' : 'light'}
         onConfirm={confirm}
         onCancel={() => setIsOpen(false)}
       />

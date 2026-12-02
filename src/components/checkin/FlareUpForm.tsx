@@ -11,15 +11,14 @@ import {
   Pressable,
   ScrollView,
   Text,
-  useColorScheme,
   View,
 } from 'react-native';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
 import { ChoiceChips, PillChip } from '@/components/flareup/ChoiceChips';
 import { SettingsTextArea } from '@/components/settings/SettingsTextArea';
+import { AppDatePicker } from '@/components/ui/AppDatePicker';
 import {
   FLARE_AREA_LABEL_KEYS,
   FLARE_AREA_OPTIONS,
@@ -52,8 +51,6 @@ export interface FlareUpFormProps {
   // the checkmark animation now, not this form's submit button.
   onSaved?: () => void;
 }
-
-const PICKER_LOCALES = { en: 'en-GB', lt: 'lt-LT' } as const;
 
 // A new flare-up opens on "now", and — per the design — "still going on".
 function emptyDefaults(): FlareUpFormData {
@@ -91,7 +88,6 @@ function SectionTitle({ title, optional, right }: { title: string; optional?: bo
 export function FlareUpForm({ defaultValues, submitLabel, onSubmit, onSaved }: FlareUpFormProps) {
   const keepFocusedVisible = useKeepFocusedInputVisible();
   const { t, locale } = useTranslation();
-  const isDark = useColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Editing an existing flare-up keeps its exact time ("custom"); a new one
@@ -367,19 +363,12 @@ export function FlareUpForm({ defaultValues, submitLabel, onSubmit, onSaved }: F
         </Pressable>
       </View>
 
-      <DateTimePickerModal
+      <AppDatePicker
         isVisible={pickerStep !== null}
         mode={pickerStep === 'datetime' ? 'datetime' : pickerStep === 'time' ? 'time' : 'date'}
         display={pickerStep === 'datetime' ? 'inline' : 'default'}
         date={pendingDate ?? occurredDate}
         maximumDate={new Date()}
-        locale={PICKER_LOCALES[locale]}
-        confirmTextIOS={t('injuryInfo.confirmDate')}
-        cancelTextIOS={t('common.cancel')}
-        accentColor={colors.accent}
-        buttonTextColorIOS={colors.accent}
-        isDarkModeEnabled={isDark}
-        themeVariant={isDark ? 'dark' : 'light'}
         onConfirm={confirmPicker}
         onCancel={() => setPickerStep(null)}
       />

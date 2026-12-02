@@ -3,9 +3,9 @@ import { parseISO } from 'date-fns';
 import { Link, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, useColorScheme, View } from 'react-native';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 import { useRescheduleNextVisit, VisitOverdueBanner } from '@/components/insights/VisitOverdueBanner';
+import { AppDatePicker } from '@/components/ui/AppDatePicker';
 import { usePhysioAssessments } from '@/hooks/usePhysioAssessments';
 import { useVisitReport } from '@/hooks/useVisitReport';
 import { formatShortDayLabel } from '@/lib/dates';
@@ -15,8 +15,6 @@ import { overdueNextVisit } from '@/lib/physioVisits';
 import { colors } from '@/lib/theme';
 import type { PhysioAssessment } from '@/types/database.types';
 import { useToday } from '@/store/useTodayStore';
-
-const PICKER_LOCALES = { en: 'en-GB', lt: 'lt-LT' } as const;
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -138,19 +136,12 @@ export function PhysioCard() {
         </Pressable>
       </Link>
 
-      <DateTimePickerModal
+      <AppDatePicker
         isVisible={isPickerOpen}
         mode="date"
         display="inline"
         date={latest.next_visit_date && nextIsUpcoming ? parseISO(latest.next_visit_date) : new Date()}
         minimumDate={new Date()}
-        locale={PICKER_LOCALES[locale]}
-        confirmTextIOS={t('injuryInfo.confirmDate')}
-        cancelTextIOS={t('common.cancel')}
-        accentColor={colors.accent}
-        buttonTextColorIOS={colors.accent}
-        isDarkModeEnabled={isDark}
-        themeVariant={isDark ? 'dark' : 'light'}
         onConfirm={saveNextVisit}
         onCancel={() => setIsPickerOpen(false)}
       />

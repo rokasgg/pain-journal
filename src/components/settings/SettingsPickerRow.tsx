@@ -28,10 +28,9 @@ export interface SettingsPickerRowProps {
 }
 
 // A settings row with a grey value chip on the right that opens a native
-// picker — iOS: inline spinner under the row with Cancel / Done (same
-// pattern as DatePickerField); Android: the native dialog. No free-text
-// entry. Shared by SettingsTimeRow (reminder times) and SettingsDateRow
-// (injury/healing dates).
+// picker — iOS: inline spinner under the row with Cancel / Done; Android:
+// the native dialog. No free-text entry. Time only now (SettingsTimeRow);
+// every *date* goes through AppDatePicker.
 export function SettingsPickerRow({
   mode,
   icon,

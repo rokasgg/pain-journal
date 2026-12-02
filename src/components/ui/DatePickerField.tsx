@@ -1,39 +1,38 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { format, parseISO } from 'date-fns';
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { AppDatePicker } from '@/components/ui/AppDatePicker';
 import { capitalize, currentDateFnsLocale } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 
 export interface DatePickerFieldProps {
   label?: string;
-  value: string | null;
+  value: string | null; // local "yyyy-MM-dd" or null when unset
   onChange: (date: string) => void;
   placeholder?: string;
+  minimumDate?: Date;
   maximumDate?: Date;
   className?: string;
   labelClassName?: string;
 }
 
+// A form field that shows the chosen date and opens the shared AppDatePicker
+// sheet. It used to render an inline iOS spinner under the field, which ended
+// up hidden behind wizard footers (onboarding's "treatment start").
 export function DatePickerField({
   label,
   value,
   onChange,
   placeholder,
+  minimumDate,
   maximumDate,
   className,
   labelClassName,
 }: DatePickerFieldProps) {
   const { t } = useTranslation();
   const resolvedPlaceholder = placeholder ?? t('datePicker.selectDate');
-  const [showPicker, setShowPicker] = useState(false);
-  const [pendingDate, setPendingDate] = useState<Date>(() => (value ? parseISO(value) : new Date()));
-
-  const openPicker = () => {
-    setPendingDate(value ? parseISO(value) : new Date());
-    setShowPicker(true);
-  };
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
     <View className={`gap-1.5 ${className ?? ''}`}>
@@ -44,9 +43,9 @@ export function DatePickerField({
       )}
 
       <Pressable
-        onPress={openPicker}
+        onPress={() => setIsOpen(true)}
         accessibilityRole="button"
-        className="rounded-lg bg-white border border-gray px-4 py-3 dark:border-gray"
+        className="rounded-lg border border-gray bg-white px-4 py-3 dark:border-gray dark:bg-surfaceDark"
       >
         <Text className={value ? 'text-strongGray dark:text-white' : 'text-gray'}>
           {value
@@ -55,49 +54,18 @@ export function DatePickerField({
         </Text>
       </Pressable>
 
-      {showPicker && Platform.OS === 'ios' && (
-        <View className="rounded-lg border border-gray dark:border-gray">
-          <DateTimePicker
-            value={pendingDate}
-            mode="date"
-            display="spinner"
-            maximumDate={maximumDate}
-            onValueChange={(_event, selectedDate) => setPendingDate(selectedDate)}
-          />
-          <View className="flex-row border-t border-gray dark:border-gray">
-            <Pressable
-              onPress={() => setShowPicker(false)}
-              accessibilityRole="button"
-              className="flex-1 items-center border-r border-gray py-2.5 dark:border-gray"
-            >
-              <Text className="text-strongGray dark:text-white">{t('common.cancel')}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                onChange(format(pendingDate, 'yyyy-MM-dd'));
-                setShowPicker(false);
-              }}
-              accessibilityRole="button"
-              className="flex-1 items-center py-2.5"
-            >
-              <Text className="font-semibold text-strongGray dark:text-white">{t('common.done')}</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-
-      {showPicker && Platform.OS !== 'ios' && (
-        <DateTimePicker
-          value={pendingDate}
-          mode="date"
-          maximumDate={maximumDate}
-          onValueChange={(_event, selectedDate) => {
-            setShowPicker(false);
-            onChange(format(selectedDate, 'yyyy-MM-dd'));
-          }}
-          onDismiss={() => setShowPicker(false)}
-        />
-      )}
+      <AppDatePicker
+        isVisible={isOpen}
+        date={value ? parseISO(value) : (maximumDate ?? new Date())}
+        minimumDate={minimumDate}
+        maximumDate={maximumDate}
+        onConfirm={(picked) => {
+          setIsOpen(false);
+          // Local calendar day, never toISOString (see lib/dates.ts).
+          onChange(format(picked, 'yyyy-MM-dd'));
+        }}
+        onCancel={() => setIsOpen(false)}
+      />
     </View>
   );
 }

@@ -2,18 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, useColorScheme, View } from 'react-native';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { Pressable, Text, View } from 'react-native';
 
 import { BOLD_MARK, TextWithBold } from '@/components/ui/TextWithBold';
+import { AppDatePicker } from '@/components/ui/AppDatePicker';
 import { useUpdatePhysioAssessment } from '@/hooks/usePhysioAssessments';
 import { formatDayLabel } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { colors } from '@/lib/theme';
 import type { PhysioAssessment } from '@/types/database.types';
 import { toast } from '@/utils/toast';
-
-const PICKER_LOCALES = { en: 'en-GB', lt: 'lt-LT' } as const;
 
 /** Saves a new next_visit_date on a visit, passing its findings through unchanged. */
 export function useRescheduleNextVisit() {
@@ -59,7 +56,6 @@ export interface VisitOverdueBannerProps {
 export function VisitOverdueBanner({ visit, overdueDate, variant = 'card' }: VisitOverdueBannerProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
-  const isDark = useColorScheme() === 'dark';
   const reschedule = useRescheduleNextVisit();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
@@ -101,19 +97,12 @@ export function VisitOverdueBanner({ visit, overdueDate, variant = 'card' }: Vis
         </Pressable>
       </View>
 
-      <DateTimePickerModal
+      <AppDatePicker
         isVisible={isPickerOpen}
         mode="date"
         display="inline"
         date={new Date()}
         minimumDate={new Date()}
-        locale={PICKER_LOCALES[locale]}
-        confirmTextIOS={t('injuryInfo.confirmDate')}
-        cancelTextIOS={t('common.cancel')}
-        accentColor={colors.accent}
-        buttonTextColorIOS={colors.accent}
-        isDarkModeEnabled={isDark}
-        themeVariant={isDark ? 'dark' : 'light'}
         onConfirm={handleConfirm}
         onCancel={() => setIsPickerOpen(false)}
       />
