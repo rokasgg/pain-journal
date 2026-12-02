@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { YesNoField } from '@/components/checkin/YesNoField';
-import { WizardFooter } from '@/components/physioVisitWizard/WizardFooter';
 import {
   buildTrainingInsert,
   EMPTY_TRAINING_FORM,
@@ -36,6 +36,7 @@ export interface RoutineTrainingStepProps {
 // advances, and stays on the step if the save fails.
 export function RoutineTrainingStep({ onDone }: RoutineTrainingStepProps) {
   const keepFocusedVisible = useKeepFocusedInputVisible();
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const { log } = useTodayTrainingLog();
   const { exercises } = useExercises();
@@ -125,19 +126,25 @@ export function RoutineTrainingStep({ onDone }: RoutineTrainingStepProps) {
         )}
       </ScrollView>
 
-      <WizardFooter>
+      {/* Same pinned footer as the other check-in steps (CheckinForm, FlareUpFollowUpStep). */}
+      <View
+        className="border-t border-borderLight bg-background px-5 pt-3 dark:border-borderDark dark:bg-backgroundDark"
+        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+      >
         <Pressable
           onPress={handleContinue}
           disabled={isContinuing}
-          className="flex-1 items-center rounded-lg bg-primary py-3 disabled:opacity-50 dark:bg-primaryDark"
+          accessibilityRole="button"
+          className="h-14 items-center justify-center rounded-2xl bg-accent dark:bg-primaryDark"
+          style={{ opacity: isContinuing ? 0.6 : 1 }}
         >
           {isContinuing ? (
             <ActivityIndicator color={colors.white} />
           ) : (
-            <Text className="font-semibold text-white">{t('common.next')}</Text>
+            <Text className="text-lg font-bold text-white">{t('common.next')}</Text>
           )}
         </Pressable>
-      </WizardFooter>
+      </View>
     </View>
   );
 }
