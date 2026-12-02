@@ -46,7 +46,9 @@ export function PillChip({ label, selected, onPress, showCheck = false, icon }: 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      className="flex-row items-center gap-1.5 rounded-full border px-4 py-2.5"
+      // max-w-full + a shrinkable label: a long label (e.g. a preset title)
+      // wraps inside the chip instead of pushing it past the screen edge.
+      className="max-w-full flex-row items-center gap-1.5 rounded-full border px-4 py-2.5"
       style={{
         backgroundColor: selected ? selectedFill : idleFill,
         borderColor: selected ? selectedFill : idleBorder,
@@ -54,7 +56,7 @@ export function PillChip({ label, selected, onPress, showCheck = false, icon }: 
     >
       {showCheck && selected && <Ionicons name="checkmark" size={16} color={colors.white} />}
       {icon && <Ionicons name={icon} size={16} color={selected ? colors.white : selectedFill} />}
-      <Text className="text-label font-semibold" style={{ color: textColor }}>
+      <Text className="shrink text-label font-semibold" style={{ color: textColor }}>
         {label}
       </Text>
     </Pressable>
