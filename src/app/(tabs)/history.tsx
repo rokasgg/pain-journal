@@ -9,6 +9,7 @@ import { HistoryCalendar } from '@/components/history/HistoryCalendar';
 import { PainTrendChart } from '@/components/history/PainTrendChart';
 import { SelectedDayPanel } from '@/components/history/SelectedDayPanel';
 import { StatTile } from '@/components/history/StatTile';
+import { GlowPulse } from '@/components/ui/GlowPulse';
 import { IconSegmentedControl } from '@/components/ui/IconSegmentedControl';
 import { useCheckinHistory } from '@/hooks/useCheckins';
 import { useAvailableWraps } from '@/hooks/useMonthlyWrap';
@@ -29,6 +30,7 @@ import {
 } from '@/lib/painTrend';
 import { colors } from '@/lib/theme';
 import { useHistoryViewStore } from '@/store/useHistoryViewStore';
+import { useWrapStore } from '@/store/useWrapStore';
 import { haptics } from '@/utils/haptics';
 import { useToday } from '@/store/useTodayStore';
 
@@ -96,6 +98,11 @@ export default function HistoryScreen() {
 
   const painFree = useMemo(() => countPainFreeDays(checkins), [checkins]);
   const availableWraps = useAvailableWraps();
+  const seenMonths = useWrapStore((s) => s.seenMonths);
+  const markWrapSeen = useWrapStore((s) => s.markSeen);
+  // Only the newest Wrap glows, and only until it's opened (one glowing thing
+  // at a time; older unopened months never take over the glow).
+  const newWrapMonth = availableWraps[0] && !seenMonths.includes(availableWraps[0]) ? availableWraps[0] : null;
   // Free plan: History shows the last 30 days; older ones open the paywall.
   const { isPremium, openPaywall: openHistoryPaywall } = usePremiumAction('history');
   const lockedBefore = isPremium ? null : freeHistoryStart(today);
@@ -177,18 +184,26 @@ export default function HistoryScreen() {
             {availableWraps.length > 0 && (
               <View className="gap-3">
                 <Text className="text-base font-semibold text-black dark:text-white">{t('wrap.archiveTitle')}</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+                {/* Wraps onto new lines so every month stays visible (a horizontal scroll ran off-screen past 3). */}
+                <View className="flex-row flex-wrap gap-2">
                   {availableWraps.map((month) => (
-                    <Link key={month} href={isPremium ? (`/wrap/${month}` as Href) : paywallHref('wrap')} asChild>
-                      <Pressable className="flex-row items-center gap-1.5 rounded-full bg-segmentTrack px-4 py-2 active:opacity-80 dark:bg-segmentTrackDark">
-                        <Ionicons name={isPremium ? 'sparkles' : 'lock-closed'} size={14} color={colors.primary} />
-                        <Text className="text-sm font-medium text-black dark:text-white">
-                          {capitalize(format(parseISO(`${month}-01`), 'LLL yyyy', { locale: currentDateFnsLocale() }))}
-                        </Text>
-                      </Pressable>
-                    </Link>
+                    <GlowPulse key={month} active={month === newWrapMonth} radiusClassName="rounded-full">
+                      <Link href={isPremium ? (`/wrap/${month}` as Href) : paywallHref('wrap')} asChild>
+                        <Pressable
+                          // Premium: the Wrap screen marks it seen. Free: the tap
+                          // opens the paywall, so mark it here (like WrapReadyCard).
+                          onPress={isPremium ? undefined : () => markWrapSeen(month)}
+                          className="flex-row items-center gap-1.5 rounded-full bg-segmentTrack px-4 py-2 active:opacity-80 dark:bg-segmentTrackDark"
+                        >
+                          <Ionicons name={isPremium ? 'sparkles' : 'lock-closed'} size={14} color={colors.primary} />
+                          <Text className="text-sm font-medium text-black dark:text-white">
+                            {capitalize(format(parseISO(`${month}-01`), 'LLL yyyy', { locale: currentDateFnsLocale() }))}
+                          </Text>
+                        </Pressable>
+                      </Link>
+                    </GlowPulse>
                   ))}
-                </ScrollView>
+                </View>
               </View>
             )}
           </>
