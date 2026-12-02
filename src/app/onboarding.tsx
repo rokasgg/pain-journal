@@ -10,6 +10,7 @@ import { PainLocationsField } from '@/components/onboarding/PainLocationsField';
 import { SingleSelectList } from '@/components/onboarding/SingleSelectList';
 import { StartingPictureCards } from '@/components/onboarding/StartingPictureCards';
 import { WizardFooter } from '@/components/physioVisitWizard/WizardFooter';
+import { PaywallContent } from '@/components/premium/PaywallContent';
 import { WizardProgress } from '@/components/physioVisitWizard/WizardProgress';
 import { DatePickerField } from '@/components/ui/DatePickerField';
 import { Input } from '@/components/ui/Input';
@@ -29,6 +30,7 @@ import {
   WORST_TIME_OF_DAY_OPTIONS,
 } from '@/constants/onboarding';
 import { useKeepFocusedInputVisible } from '@/hooks/useKeepFocusedInputVisible';
+import { usePremium } from '@/hooks/usePremium';
 import { useUpdateProfile } from '@/hooks/useProfile';
 import { useSession } from '@/hooks/useSession';
 import { useStepHaptic } from '@/hooks/useStepHaptic';
@@ -46,6 +48,7 @@ import {
 import { buildStartingPicture } from '@/lib/startingPicture';
 import { colors } from '@/lib/theme';
 import { useOnboardingCompleteStore } from '@/store/useOnboardingCompleteStore';
+import { haptics } from '@/utils/haptics';
 import type {
   CheckinDepthPreference,
   DiagnosedBy,
@@ -230,8 +233,10 @@ export default function OnboardingScreen() {
   const [answers, setAnswers] = useState<OnboardingAnswers>(initialAnswers);
   const [isSaving, setIsSaving] = useState(false);
   // After the last question: "reading your answers" (the answers are saved
-  // meanwhile), then "Your starting picture", whose button completes onboarding.
-  const [phase, setPhase] = useState<'questions' | 'analysing' | 'picture'>('questions');
+  // meanwhile), then "Your starting picture", then the free-trial offer, whose
+  // buttons complete onboarding. Already-Premium users skip the offer.
+  const [phase, setPhase] = useState<'questions' | 'analysing' | 'picture' | 'trial'>('questions');
+  const { isPremium } = usePremium();
   const [answersSaved, setAnswersSaved] = useState(false);
 
   const purpose = purposeOf(answers.primaryGoal);
@@ -284,6 +289,34 @@ export default function OnboardingScreen() {
     // used to fire two overlapping fade transitions. isSaving deliberately
     // stays true so the button keeps its spinner until the screen leaves.
   };
+
+  // The trial offer sits between the starting picture and the final save, so
+  // the answers are already synced and the root guard doesn't redirect yet.
+  const goToTrialOrFinish = () => {
+    if (isPremium) handleFinish();
+    else setPhase('trial');
+  };
+
+  if (phase === 'trial') {
+    return (
+      <Animated.View entering={FadeIn.duration(300)} className="flex-1">
+        <PaywallContent
+          subtitle={t(wantsRecovery(purpose) ? 'premium.onboarding.bodyRecovery' : 'premium.onboarding.bodyUnderstand')}
+          // The ✕ is "Not now": skipping the trial finishes onboarding.
+          onClose={handleFinish}
+          closeLabel={t('premium.onboarding.notNow')}
+          // No toast here: Home opens the welcome guide's real <Modal> right
+          // after the fade, which would bury the in-tree toast overlay.
+          onActivated={() => {
+            haptics.success();
+            handleFinish();
+          }}
+          onUnavailable={handleFinish}
+          disabled={isSaving}
+        />
+      </Animated.View>
+    );
+  }
 
   if (!hasStarted) {
     return (
@@ -343,7 +376,7 @@ export default function OnboardingScreen() {
               <Text className="font-semibold text-black dark:text-white">{t('common.back')}</Text>
             </Pressable>
             <Pressable
-              onPress={handleFinish}
+              onPress={goToTrialOrFinish}
               disabled={isSaving}
               className="flex-1 items-center rounded-lg bg-primary py-3 disabled:opacity-50 dark:bg-primaryDark"
             >

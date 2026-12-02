@@ -791,7 +791,11 @@ src/
   - **After the last question comes "Reading your answers"** (`AnalysingAnswers`). The lines come from `analysisSteps()` in `profileAnswers.ts` (tested), and only describe what was really answered; never "AI is analysing".
     - Lines appear 1 s apart, each spinner turns into a ✓ with `haptics.tick()`, and it ends with `success()`. With reduced motion, all lines show at once.
     - **The answers are really saved underneath:** `buildProfileUpdate` (without `onboarding_completed`). The screen only moves on once that save resolves, and a failed save toasts and returns to the last question.
-  - **Then comes "Your starting picture"**, and its "Let's start" saves only `onboarding_completed: true`. Saving that flag earlier would make the root layout leave onboarding. It shows at most 3 "We'll keep an eye on…" cards from `buildStartingPicture()` (`src/lib/startingPicture.ts`, tested).
+  - **Then comes "Your starting picture"**, whose "Let's start" opens the **free-trial offer** (`phase: 'trial'`). That offer is the last step, and it saves only `onboarding_completed: true`.
+    - **The offer:** the same full-screen `PaywallContent` as `/paywall`, with a purpose-based subtitle (`premium.onboarding.*`). **Its ✕ means "Not now"** and finishes onboarding. It's always skippable, because the daily habit is never paywalled.
+    - **Purchase or restore** → `haptics.success()` and finish. **There's no toast**, because Home's `WelcomeGuide` `<Modal>` would cover the in-tree toast overlay.
+    - It's skipped when the user is already Premium, or when no packages load (Expo Go, Android, missing key).
+    - It sits after the answers are saved and before `onboarding_completed`, so the root guard doesn't redirect mid-offer. Saving that flag earlier would make the root layout leave onboarding. It shows at most 3 "We'll keep an eye on…" cards from `buildStartingPicture()` (`src/lib/startingPicture.ts`, tested).
     - It uses rules only, no AI: recovery → "your starting point"; long sitting days → Desk breaks; stress; screens → No screens after 22:00; sleep; long days on your feet; "you said evenings are worst".
     - The same cards are at the bottom of About me.
   - **A welcome screen comes before question 1** (`src/components/onboarding/OnboardingIntro.tsx`).
@@ -847,7 +851,14 @@ src/
   - The Findings teaser shows the real count ("3 findings are ready"), since findings are computed on the phone for free.
   - A free tap on the Wrap card marks the month seen, so the card doesn't nag all month.
   - Locked calendar days draw empty via `style` (`lockedBefore`), per the NativeWind gotcha.
-- **`src/app/paywall.tsx`** is a **plain pushed page** with the native back button, titled "Premium". It's **never a modal sheet that can be dragged down** (explicit request). It leads with `?feature=`, lists the benefits and the current offering's packages (annual first, "Best value"), and shows "Start 7-day free trial" only when the package really has a free intro price. It has Restore and the Terms (Apple's standard EULA) + Privacy links (`TERMS_URL`/`PRIVACY_POLICY_URL` in `src/constants/app.ts`). **Launch blocker:** `PRIVACY_POLICY_URL` is empty until a hosted policy exists, and App Review 3.1.2 needs it on the paywall.
+- **`PaywallContent`** (`src/components/premium/`, design: `assets/possible-app-design/subscription`) is the whole full-screen paywall. It's shared by `/paywall` and onboarding's trial step. Props: `subtitle`, `onClose` + `closeLabel` (the ✕), `onActivated(via)`, `onUnavailable` and `disabled`. It has:
+  - a mint hero band under the status bar, with a stage-5 oak in a halo and "Grow your **recovery**"
+  - four benefit rows with tinted icon tiles, plus "Daily check-ins are always free"
+  - a Today / Day 5 / Day 7 trial timeline, shown only when the selected package has a free intro offer
+  - two side-by-side plan cards. The annual card has a "−N%" badge computed against 12× the monthly price.
+  - the CTA, the terms, and Restore / Terms / Privacy
+  - **The timeline promises a reminder on day 5, so a trial purchase calls `scheduleTrialEndingReminder(expiresAt)`** (`utils/notifications.ts`). That's a one-off local notification 2 days before the trial converts. It asks for notification permission, and is silently skipped if permission is denied. Keep that promise if the timeline copy changes.
+- **`src/app/paywall.tsx`** is a **plain pushed page** (swipe back works) with **no native header** (`headerShown: false`): the design's ✕ calls `router.back()`. It's **never a modal sheet that can be dragged down** (explicit request). It leads with `?feature=`, lists the benefits and the current offering's packages (annual first, "Best value"), and shows "Start 7-day free trial" only when the package really has a free intro price. It has Restore and the Terms (Apple's standard EULA) + Privacy links (`TERMS_URL`/`PRIVACY_POLICY_URL` in `src/constants/app.ts`). **Launch blocker:** `PRIVACY_POLICY_URL` is empty until a hosted policy exists, and App Review 3.1.2 needs it on the paywall.
 - **Settings:** a "Pain Journal Premium" row at the top (Free / trial until / renews / ends). Free → the paywall; Premium → `showManageSubscriptions()`, falling back to the App Store subscriptions URL.
 - **Store setup (manual):**
   - App Store Connect: a subscription group, monthly + annual, each with a 7-day free intro offer.

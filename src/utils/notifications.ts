@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { SchedulableTriggerInputTypes } from 'expo-notifications';
 
+import { formatMonthDay } from '@/lib/dates';
 import { t } from '@/lib/i18n/useTranslation';
 import type { ReminderSettings } from '@/types/database.types';
 
@@ -82,4 +83,34 @@ export async function syncReminderNotifications(settings: ReminderSettings | nul
       repeats: true,
     },
   });
+}
+
+const TRIAL_ENDING_ID = 'trial-ending';
+const TRIAL_REMINDER_LEAD_MS = 2 * 24 * 60 * 60 * 1000;
+
+/**
+ * The paywall's trial timeline promises a reminder on day 5, so schedule a
+ * one-off notification 2 days before the trial converts. Asks for permission
+ * (the user just agreed to that promise); does nothing if it's denied or the
+ * moment has passed. Never throws.
+ */
+export async function scheduleTrialEndingReminder(expiresAt: string): Promise<void> {
+  try {
+    const end = new Date(expiresAt);
+    const fireAt = new Date(end.getTime() - TRIAL_REMINDER_LEAD_MS);
+    if (Number.isNaN(fireAt.getTime()) || fireAt.getTime() <= Date.now()) return;
+    if (!(await requestNotificationPermission())) return;
+    await ensureAndroidChannel();
+    await Notifications.cancelScheduledNotificationAsync(TRIAL_ENDING_ID);
+    await Notifications.scheduleNotificationAsync({
+      identifier: TRIAL_ENDING_ID,
+      content: {
+        title: t('notifications.trialEndingTitle'),
+        body: t('notifications.trialEndingBody', { date: formatMonthDay(end) }),
+      },
+      trigger: { type: SchedulableTriggerInputTypes.DATE, date: fireAt },
+    });
+  } catch {
+    // Best effort: a missing reminder never blocks the purchase.
+  }
 }

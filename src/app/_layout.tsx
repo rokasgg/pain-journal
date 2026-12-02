@@ -427,16 +427,10 @@ function RootLayoutNav() {
             headerBackButtonDisplayMode: 'minimal',
           }}
         />
-        {/* Free vs Premium (CLAUDE.md "Premium"): a plain pushed page with
-            the back button, never a sheet that can be dragged down. */}
-        <Stack.Screen
-          name="paywall"
-          options={{
-            headerShown: true,
-            title: t('premium.badge'),
-            headerBackButtonDisplayMode: 'minimal',
-          }}
-        />
+        {/* Free vs Premium (CLAUDE.md "Premium"): a plain pushed page, never
+            a sheet that can be dragged down. Full screen with its own ✕
+            (design: assets/possible-app-design/subscription). */}
+        <Stack.Screen name="paywall" options={{ headerShown: false }} />
         <Stack.Screen
           name="insights/chat"
           options={{
