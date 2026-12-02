@@ -1,5 +1,6 @@
 import { useColorScheme } from 'react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
@@ -36,6 +37,7 @@ export function AppDatePicker({
 }: AppDatePickerProps) {
   const { t, locale } = useTranslation();
   const isDark = useColorScheme() === 'dark';
+  const insets = useSafeAreaInsets();
 
   return (
     <DateTimePickerModal
@@ -56,6 +58,11 @@ export function AppDatePicker({
       // left of the sheet (≈57px gap left vs ≈112px right on an iPhone 17 Pro).
       // Centring it evens out the side margins.
       pickerStyleIOS={PICKER_STYLE_IOS}
+      // The library only lifts the sheet above the home indicator for a
+      // hard-coded list of screen heights (utils.js isIphoneX), which misses
+      // newer phones (iPhone 17 Pro, 874pt), so Cancel sat on the home bar.
+      // Use the real safe-area inset instead.
+      modalStyleIOS={{ marginBottom: Math.max(insets.bottom, 10) }}
       onConfirm={onConfirm}
       onCancel={onCancel}
     />
