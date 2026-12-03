@@ -48,8 +48,12 @@ export function TodaysRoutineCard() {
         <>
           {exercises.length === 0 && <Text className="text-label text-gray">{t('training.emptyCardBody')}</Text>}
           <Link href={'/training/log' as Href} asChild>
-            <Pressable className="items-center rounded-xl bg-primary py-3 active:opacity-90 dark:bg-primaryDark">
-              <Text className="font-semibold text-white">{t('training.logTraining')}</Text>
+            {/* Quiet on purpose: the due-now check-in is Home's one solid
+                green action. */}
+            <Pressable className="items-center rounded-xl bg-primaryMuted py-2.5 active:opacity-80 dark:bg-primaryMutedDark">
+              <Text className="text-label font-semibold text-accent dark:text-primaryDark">
+                {t('training.logTraining')}
+              </Text>
             </Pressable>
           </Link>
         </>

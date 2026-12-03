@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useColorScheme, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -98,17 +98,32 @@ function Shimmer({ width }: { width: number }) {
 
 // "Start" pill. The check-in due right now glows and shimmers, so the eye
 // lands on it without tinting the whole row.
+// Only the due-now one is solid green: the single primary action on Home.
+// A ready-but-not-now check-in (e.g. a missed morning in the evening) is a
+// quiet tonal pill. Both states are always-rendered layers shown via opacity,
+// with text colour through `style`, so the className never changes on a
+// mounted element (NativeWind upgrade gotcha).
 function StartButton({ glowing }: { glowing: boolean }) {
   const { t } = useTranslation();
+  const scheme = useColorScheme();
   const [width, setWidth] = useState(0);
+  const filledText = colors.white;
+  const quietText = scheme === 'dark' ? colors.primaryDark : colors.primary;
 
   return (
     <GlowPulse active={glowing} radiusClassName="rounded-full">
       <View
-        className="overflow-hidden rounded-full bg-primary px-4 py-2 dark:bg-primaryDark"
+        className="overflow-hidden rounded-full px-5 py-2.5"
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
-        <Text className="text-sm font-semibold text-white">{t('home.start')}</Text>
+        <View
+          className="absolute inset-0 bg-primaryMuted dark:bg-primaryMutedDark"
+          style={{ opacity: glowing ? 0 : 1 }}
+        />
+        <View className="absolute inset-0 bg-primary dark:bg-primaryDark" style={{ opacity: glowing ? 1 : 0 }} />
+        <Text className="text-sm font-semibold" style={{ color: glowing ? filledText : quietText }}>
+          {t('home.start')}
+        </Text>
         {glowing && <Shimmer width={width} />}
       </View>
     </GlowPulse>

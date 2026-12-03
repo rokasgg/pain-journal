@@ -130,10 +130,11 @@ export default function HomeScreen() {
         <Link href="/flare-up/new" asChild>
           <Pressable
             accessibilityRole="button"
-            className="h-[54px] flex-row items-center justify-center gap-2 rounded-3xl border-2 border-red-200 bg-surface active:opacity-80 dark:border-red-900 dark:bg-surfaceDark"
+            hitSlop={8}
+            className="h-[30px] flex-row items-center justify-center gap-1.5 rounded-xl bg-surface active:opacity-80 dark:bg-surfaceDark"
           >
-            <Ionicons name="flash-outline" size={22} color="#dc2626" />
-            <Text className="text-lg font-bold text-red-700 dark:text-red-400">{t('home.logFlareUp')}</Text>
+            <Ionicons name="flash" size={14} color="#dc2626" />
+            <Text className="text-label font-medium text-black dark:text-white">{t('home.logFlareUp')}</Text>
           </Pressable>
         </Link>
 
