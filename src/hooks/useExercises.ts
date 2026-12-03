@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSession } from '@/hooks/useSession';
+import { bodyAreaOf } from '@/lib/exerciseBodyArea';
 import { t } from '@/lib/i18n/useTranslation';
 import { supabase } from '@/lib/supabase';
 import { cleanExerciseName, findExerciseByName } from '@/lib/trainingLog';
@@ -52,7 +53,7 @@ type DetailsInput = Partial<Omit<ExerciseDetails, 'name'>>;
 
 function cleanDetails(details: DetailsInput): DetailsInput {
   const out: DetailsInput = {};
-  for (const key of ['muscle_group', 'target_sets_reps', 'instructions', 'caution_notes'] as const) {
+  for (const key of ['muscle_group', 'target_sets_reps', 'instructions', 'caution_notes', 'body_area'] as const) {
     if (key in details) out[key] = details[key]?.trim() || null;
   }
   return out;
@@ -79,6 +80,10 @@ async function upsertByName(
     const name = cleanExerciseName(input.name);
     if (!name) continue;
     const details = cleanDetails(input);
+    // No explicit icon (quick add, AI / photo import): use the keyword guess.
+    if (!details.body_area) {
+      details.body_area = bodyAreaOf({ muscle_group: details.muscle_group ?? input.muscle_group, name }) ?? null;
+    }
     const match = findExerciseByName(existing, name);
 
     if (match) {

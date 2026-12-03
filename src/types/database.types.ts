@@ -374,11 +374,16 @@ export interface Exercise {
   target_sets_reps: string | null;
   instructions: string | null;
   caution_notes: string | null;
+  // Body-part icon id (see lib/exerciseBodyArea.ts); null = guess from text.
+  body_area: string | null;
   archived: boolean;
   created_at: string;
 }
 
-export type ExerciseDetails = Pick<Exercise, 'name' | 'muscle_group' | 'target_sets_reps' | 'instructions' | 'caution_notes'>;
+export type ExerciseDetails = Pick<
+  Exercise,
+  'name' | 'muscle_group' | 'target_sets_reps' | 'instructions' | 'caution_notes' | 'body_area'
+>;
 
 // A preset ("Day A"): a titled set of library exercises it pre-ticks. The
 // `exercises` jsonb is legacy (what the AI generated before the library

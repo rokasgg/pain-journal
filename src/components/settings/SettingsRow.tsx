@@ -13,7 +13,11 @@ const TONE_STYLES: Record<RowTone, { tile: string; title: string; icon: string }
 };
 
 export interface SettingsRowProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  // Omit for a plain text row (no tile), e.g. a long list of items that would
+  // all share the same icon.
+  icon?: keyof typeof Ionicons.glyphMap;
+  // Custom tile content (e.g. a body-area figure) instead of the Ionicon.
+  leading?: ReactNode;
   title: string;
   subtitle?: string;
   // Right-aligned current value, e.g. "English".
@@ -42,6 +46,7 @@ export interface SettingsRowProps {
 // the icon tile, as in the design.
 export function SettingsRow({
   icon,
+  leading,
   title,
   subtitle,
   value,
@@ -60,9 +65,11 @@ export function SettingsRow({
 
   const content = (
     <View className="flex-row gap-3.5 pl-4">
-      <View className={`mt-3.5 h-9 w-9 items-center justify-center rounded-xl ${iconTileClassName ?? styles.tile}`}>
-        <Ionicons name={icon} size={18} color={iconColor ?? styles.icon} />
-      </View>
+      {(icon || leading) && (
+        <View className={`mt-3.5 h-9 w-9 items-center justify-center rounded-xl ${iconTileClassName ?? styles.tile}`}>
+          {leading ?? (icon && <Ionicons name={icon} size={18} color={iconColor ?? styles.icon} />)}
+        </View>
+      )}
       <View className={`flex-1 gap-3 py-3.5 pr-4 ${isLast ? '' : 'border-b border-borderLight dark:border-borderDark'}`}>
         <View className="min-h-9 flex-row items-center gap-3">
           <View className="flex-1 gap-0.5">

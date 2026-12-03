@@ -2,11 +2,13 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { BodyAreaPicker } from '@/components/training/BodyAreaPicker';
 import { HeaderSaveButton } from '@/components/training/HeaderSaveButton';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Input } from '@/components/ui/Input';
 import { useArchiveExercise, useCreateExercise, useExercise, useUpdateExercise } from '@/hooks/useExercises';
 import { useKeepFocusedInputVisible } from '@/hooks/useKeepFocusedInputVisible';
+import { bodyAreaOf, parseBodyArea } from '@/lib/exerciseBodyArea';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { headerRightWithoutGlass } from '@/lib/navigation/headerItems';
 import type { ExerciseDetails } from '@/types/database.types';
@@ -18,6 +20,7 @@ const EMPTY: ExerciseDetails = {
   target_sets_reps: null,
   instructions: null,
   caution_notes: null,
+  body_area: null,
 };
 
 // Add (`id` = "new") or edit one exercise in the library. Only the name is
@@ -58,14 +61,21 @@ export default function ExerciseEditScreen() {
   const base: ExerciseDetails = exercise ?? EMPTY;
   const values: ExerciseDetails = { ...base, ...override };
   const set = (patch: Partial<ExerciseDetails>) => setOverride((prev) => ({ ...prev, ...patch }));
+  // The icon is pre-selected with the keyword guess (from the name / muscle
+  // group as they're typed) until the user taps one; their choice, including
+  // "None", then wins.
+  const bodyArea =
+    'body_area' in override
+      ? parseBodyArea(override.body_area)
+      : (parseBodyArea(base.body_area) ?? bodyAreaOf({ muscle_group: values.muscle_group, name: values.name }));
   const isDirty = Object.keys(override).length > 0;
   const canSave = values.name.trim().length > 0 && (isNew || isDirty);
 
   const handleSave = async () => {
     setIsSaving(true);
     const { error } = isNew
-      ? await createExercise.mutateAsync(values)
-      : await updateExercise.mutateAsync({ ...values, id: exercise!.id });
+      ? await createExercise.mutateAsync({ ...values, body_area: bodyArea })
+      : await updateExercise.mutateAsync({ ...values, body_area: bodyArea, id: exercise!.id });
     setIsSaving(false);
     if (error) {
       toast.error(error);
@@ -111,6 +121,7 @@ export default function ExerciseEditScreen() {
           autoFocus={isNew}
           maxLength={80}
         />
+        <BodyAreaPicker value={bodyArea} onChange={(area) => set({ body_area: area })} />
         <Input
           label={`${t('routine.targetSetsRepsLabel')} · ${t('training.optional')}`}
           placeholder={t('training.setsRepsPlaceholder')}
