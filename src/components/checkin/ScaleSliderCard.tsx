@@ -1,93 +1,81 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View, type LayoutChangeEvent } from 'react-native';
+import { Text, useColorScheme, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { InfoButton } from '@/components/ui/InfoButton';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { haptics } from '@/utils/haptics';
 
-// The one 1–10 rating slider: Log Flare-up (pain), the check-ins (pain,
-// stiffness, range of motion, activity, sleep quality). Compact layout — a title
-// row (the question on the left, the readout "5 · noticeable" on the right with
-// "Last time: 6" under it) and a card holding the gradient track with the two
-// end labels underneath, at the edges. Custom (not the native Slider) because the design needs the
-// ring-bordered thumb and the gradient. Touch is handled by react-native-gesture-handler
-// (not RN's JS responder): a pan that activates on horizontal movement and fails on
-// vertical movement, so dragging the slider never scrolls the form or drags a modal
-// sheet, while a mostly-vertical swipe over it still scrolls as usual. A separate tap
-// gesture handles a plain press. `x` is relative to the strip the detector wraps.
+// The one rating slider (design: assets/possible-app-design/change of slider):
+// Log Flare-up (pain) and the check-ins (pain, stiffness, range of motion,
+// activity, sleep quality). A row of tiles 0–10 (pain starts at 1: "no pain" is
+// the Yes/No question before it). Tiles up to the chosen one are filled with a
+// gradient of one of two tones, the chosen tile gets a ring, and the rest stay
+// grey. `pain` = more is worse (warm), `positive` = more is better (green).
+// Title row: the question on the left, the readout (dot + "6 · moderate") on
+// the right. Touch is handled by react-native-gesture-handler (not RN's JS
+// responder): a pan that activates on horizontal movement and fails on vertical
+// movement, so dragging never scrolls the form or drags a modal sheet, while a
+// mostly-vertical swipe over it still scrolls. A tap gesture handles a plain
+// press. `x` is relative to the row the detector wraps.
 
 export type ScalePreset = 'pain' | 'stiffness' | 'rangeOfMotion' | 'activity' | 'sleep';
 
-const MIN = 1;
 const MAX = 10;
-const THUMB = 32;
-const R = THUMB / 2;
-// Where the thumb rests, muted, while nothing is answered yet.
-const MIDPOINT = 5;
-const UNSET_COLOR = '#8A918C';
+const TILE_GAP = 4;
+const TILE_HEIGHT = 44;
+const EMPTY_LIGHT = '#EEF0ED';
+const EMPTY_DARK = '#2C332F';
+const EMPTY_TEXT_LIGHT = '#7C847E';
+const EMPTY_TEXT_DARK = '#9AA39D';
+const INK = '#1C211E';
 
 function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// `count` colours evenly spread along the given stops (2+), e.g. a 3-stop
-// green → cream → peach track.
-function gradient(stops: string[], count = MAX): string[] {
-  const rgb = stops.map(hexToRgb);
+// `count` colours evenly spread between two stops.
+function gradient(from: string, to: string, count: number): string[] {
+  const a = hexToRgb(from);
+  const b = hexToRgb(to);
   return Array.from({ length: count }, (_, i) => {
-    const position = (i / (count - 1)) * (rgb.length - 1);
-    const from = Math.min(rgb.length - 2, Math.floor(position));
-    const local = position - from;
-    const channels = rgb[from].map((c, k) => Math.round(c + (rgb[from + 1][k] - c) * local));
+    const channels = a.map((c, k) => Math.round(c + ((b[k] - c) * i) / (count - 1)));
     return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
   });
 }
 
+// WCAG-ish: pick white text on dark tiles, ink on light ones.
+function textOn(hex: string): string {
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? INK : '#FFFFFF';
+}
+
+// 11 colours, one per tile 0–10, so a tile keeps its colour whatever `min` is.
+const TONES = {
+  pain: gradient('#F7E3D3', '#D8784E', MAX + 1),
+  positive: gradient('#E3EEE6', '#467F5B', MAX + 1),
+};
+
 interface PresetConfig {
-  track: string[];
-  level: string[];
+  tone: keyof typeof TONES;
+  // Lowest selectable tile. Pain starts at 1: "no pain" is the Yes/No gate.
+  min: number;
   // Highest level of each of the five word buckets.
   wordLimits: [number, number, number, number, number];
   namespace: string;
 }
 
-// Warm = worse (pain, stiffness), green = better; range of motion and
-// activity run the other way / are neutral green, so the colours match the
-// meaning (higher range of motion is better).
 const PRESETS: Record<ScalePreset, PresetConfig> = {
-  pain: {
-    track: gradient(['#FBEBD9', '#D97F5C']),
-    level: gradient(['#C98A1B', '#5C2A18']),
-    wordLimits: [2, 4, 6, 8, 10],
-    namespace: 'checkin.scale.pain',
-  },
-  stiffness: {
-    track: gradient(['#D3E3D7', '#F2E4CF', '#EDA37F']),
-    level: gradient(['#2F5A41', '#7A5A22', '#8A4A2B']),
-    wordLimits: [2, 5, 7, 9, 10],
-    namespace: 'checkin.scale.stiffness',
-  },
-  rangeOfMotion: {
-    track: gradient(['#EDA37F', '#F2E4CF', '#D3E3D7']),
-    level: gradient(['#8A4A2B', '#7A5A22', '#2F5A41']),
-    wordLimits: [2, 4, 6, 9, 10],
-    namespace: 'checkin.scale.rangeOfMotion',
-  },
-  // Sleep quality: poor is warm, good is green (higher is better).
-  sleep: {
-    track: gradient(['#EDA37F', '#F2E4CF', '#D3E3D7']),
-    level: gradient(['#8A4A2B', '#7A5A22', '#2F5A41']),
-    wordLimits: [2, 4, 6, 8, 10],
-    namespace: 'checkin.scale.sleep',
-  },
-  activity: {
-    track: gradient(['#E3EDE5', '#A9C7B2']),
-    level: gradient(['#2F5A41', '#2F5A41']),
-    wordLimits: [2, 4, 6, 8, 10],
-    namespace: 'checkin.scale.activity',
-  },
+  pain: { tone: 'pain', min: 1, wordLimits: [2, 4, 6, 8, 10], namespace: 'checkin.scale.pain' },
+  stiffness: { tone: 'pain', min: 0, wordLimits: [2, 5, 7, 9, 10], namespace: 'checkin.scale.stiffness' },
+  // Higher range of motion, sleep and activity are better.
+  rangeOfMotion: { tone: 'positive', min: 0, wordLimits: [2, 4, 6, 9, 10], namespace: 'checkin.scale.rangeOfMotion' },
+  sleep: { tone: 'positive', min: 0, wordLimits: [2, 4, 6, 8, 10], namespace: 'checkin.scale.sleep' },
+  activity: { tone: 'positive', min: 0, wordLimits: [2, 4, 6, 8, 10], namespace: 'checkin.scale.activity' },
 };
 
 export interface ScaleSliderCardProps {
@@ -96,16 +84,18 @@ export interface ScaleSliderCardProps {
   title: string;
   // Optional (i) popover next to the title.
   info?: string;
-  // null = not answered yet: the title row shows "Choose" and the thumb is
-  // hidden until the first touch, which places it where the finger lands. It
-  // is never saved as a default.
+  // null = not answered yet: the title row shows "Choose" and every tile is
+  // grey until the first touch. It is never saved as a default.
   value: number | null;
   onChange: (value: number) => void;
-  // Previous answer: drawn as a small ring on the track.
+  // Previous answer: a small dot under that tile.
   previous?: number | null;
   // "Last time: 6" under the value (already localised by the caller). Hidden
   // when there is no previous answer.
   hint?: string;
+  // Overrides the preset's lowest tile (e.g. 0 for pain before/after a workout,
+  // where "no pain" is a real answer).
+  min?: number;
 }
 
 // Pan = drag (activates on horizontal movement, fails on vertical so scrolling and
@@ -136,21 +126,22 @@ function useSliderGesture(onX: (x: number) => void) {
   return useMemo(() => createSliderGesture(handlerRef), []);
 }
 
-export function ScaleSliderCard({ preset, title, info, value, onChange, previous = null, hint }: ScaleSliderCardProps) {
+export function ScaleSliderCard({ preset, title, info, value, onChange, previous = null, hint, min: minOverride }: ScaleSliderCardProps) {
   const { t } = useTranslation();
+  const dark = useColorScheme() === 'dark';
   const config = PRESETS[preset];
+  const min = minOverride ?? config.min;
+  const tiles = Array.from({ length: MAX - min + 1 }, (_, i) => min + i);
+  const tone = TONES[config.tone];
   const [width, setWidth] = useState(0);
-  const isUnset = value === null;
-  const shown = Math.min(MAX, Math.max(MIN, value ?? MIDPOINT));
-  const color = isUnset ? UNSET_COLOR : config.level[shown - 1];
-  const word = t(`${config.namespace}.w${config.wordLimits.findIndex((limit) => shown <= limit) + 1}`);
-  const span = Math.max(0, width - THUMB);
-  const centerFor = (level: number) => R + ((level - MIN) / (MAX - MIN)) * span;
-  const previousLevel = previous == null ? null : Math.min(MAX, Math.max(MIN, previous));
+  const shown = value === null ? null : Math.min(MAX, Math.max(min, value));
+  const word =
+    shown === null ? '' : t(`${config.namespace}.w${config.wordLimits.findIndex((limit) => shown <= limit) + 1}`);
+  const previousLevel = previous == null ? null : Math.min(MAX, Math.max(min, previous));
+  const ringGap = dark ? '#1C2420' : '#FFFFFF';
 
   // Several move events can arrive before React re-renders, so the last value
-  // that was committed lives in a ref — haptics fire only when the rounded
-  // value actually changes.
+  // that was committed lives in a ref: haptics fire only when the tile changes.
   const lastRef = useRef<number | null>(value);
   useEffect(() => {
     lastRef.current = value;
@@ -164,14 +155,15 @@ export function ScaleSliderCard({ preset, title, info, value, onChange, previous
   };
 
   const setFromX = (x: number) => {
-    if (span <= 0) return;
-    const fraction = Math.min(1, Math.max(0, (x - R) / span));
-    commit(Math.round(MIN + fraction * (MAX - MIN)));
+    if (width <= 0) return;
+    const cell = (width + TILE_GAP) / tiles.length;
+    const index = Math.min(tiles.length - 1, Math.max(0, Math.floor(x / cell)));
+    commit(tiles[index]);
   };
 
   const gesture = useSliderGesture(setFromX);
 
-  const step = (delta: number) => commit(Math.min(MAX, Math.max(MIN, (value ?? MIN - delta) + delta)));
+  const step = (delta: number) => commit(Math.min(MAX, Math.max(min, (value ?? min - delta) + delta)));
 
   return (
     <View className="gap-2">
@@ -181,12 +173,18 @@ export function ScaleSliderCard({ preset, title, info, value, onChange, previous
           {info && <InfoButton title={title} message={info} />}
         </View>
         <View className="ml-auto items-end">
-          {isUnset ? (
-            <Text className="text-body text-inkSecondary dark:text-gray">{t('checkin.choose')}</Text>
+          {shown === null ? (
+            <Text className="text-label font-semibold text-inkSecondary dark:text-gray">{t('checkin.choose')}</Text>
           ) : (
-            <Text className="text-nav" style={{ color, fontVariant: ['tabular-nums'] }}>
-              {`${shown} · ${word}`}
-            </Text>
+            <View className="flex-row items-center gap-1.5">
+              <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tone[shown] }} />
+              <Text
+                className="text-label font-semibold text-ink dark:text-white"
+                style={{ fontVariant: ['tabular-nums'] }}
+              >
+                {`${shown} · ${word}`}
+              </Text>
+            </View>
           )}
           {hint && previousLevel !== null && (
             <Text className="text-caption text-inkSecondary dark:text-gray">{hint}</Text>
@@ -194,7 +192,7 @@ export function ScaleSliderCard({ preset, title, info, value, onChange, previous
         </View>
       </View>
 
-      <View className="gap-1.5 rounded-2xl bg-surface px-3 py-2.5 dark:bg-surfaceDark">
+      <View className="gap-2 rounded-[20px] bg-surface px-3 pb-2.5 pt-3.5 dark:bg-surfaceDark">
         <GestureDetector gesture={gesture}>
           <View
             onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
@@ -202,50 +200,55 @@ export function ScaleSliderCard({ preset, title, info, value, onChange, previous
             accessibilityRole="adjustable"
             accessibilityLabel={title}
             accessibilityValue={
-              isUnset
-                ? { min: MIN, max: MAX, text: t('common.notAnswered') }
-                : { min: MIN, max: MAX, now: shown, text: `${shown}, ${word}` }
+              shown === null
+                ? { min, max: MAX, text: t('common.notAnswered') }
+                : { min, max: MAX, now: shown, text: `${shown}, ${word}` }
             }
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
             onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
-            // 44pt tall: the whole strip is the touch target, the track itself is 12pt.
-            style={{ height: 44, justifyContent: 'center' }}
+            className="flex-row"
+            style={{ gap: TILE_GAP, paddingVertical: 4 }}
           >
-            <View className="mx-4 h-3 flex-row overflow-hidden rounded-full">
-              {config.track.map((segmentColor, index) => (
+            {tiles.map((level) => {
+              const filled = shown !== null && level <= shown;
+              const selected = level === shown;
+              const fill = filled ? tone[level] : dark ? EMPTY_DARK : EMPTY_LIGHT;
+              return (
+                // State is applied through `style` only (NativeWind remount gotcha).
                 <View
-                  key={index}
-                  className="flex-1"
+                  key={level}
+                  pointerEvents="none"
+                  className="flex-1 items-center justify-center rounded-[10px]"
                   style={{
-                    backgroundColor: segmentColor,
-                    opacity: isUnset ? 0.55 : 1,
+                    height: TILE_HEIGHT,
+                    backgroundColor: fill,
+                    transform: [{ scale: selected ? 1.06 : 1 }],
+                    boxShadow: selected ? `0 0 0 2px ${ringGap}, 0 0 0 4px ${tone[level]}` : undefined,
+                    zIndex: selected ? 1 : 0,
                   }}
-                />
-              ))}
-            </View>
-            {previousLevel !== null && width > 0 && (
-              // Position is a runtime value NativeWind can't express.
-              <View
-                pointerEvents="none"
-                className="absolute h-2 w-2 rounded-full border-2 border-inkSecondary bg-surface dark:bg-surfaceDark"
-                style={{ left: centerFor(previousLevel) - 4 }}
-              />
-            )}
-            <View
-              pointerEvents="none"
-              className="absolute rounded-full border-[3px] bg-white"
-              style={{
-                width: THUMB,
-                height: THUMB,
-                left: width > 0 ? centerFor(shown) - R : 0,
-                borderColor: color,
-                opacity: width > 0 ? 1 : 0,
-              }}
-            />
+                >
+                  <Text
+                    className="text-label"
+                    style={{
+                      color: filled ? textOn(tone[level]) : dark ? EMPTY_TEXT_DARK : EMPTY_TEXT_LIGHT,
+                      fontWeight: selected ? '700' : '500',
+                    }}
+                  >
+                    {level}
+                  </Text>
+                  {previousLevel === level && !selected && (
+                    <View
+                      className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-inkSecondary"
+                      style={{ opacity: 0.8 }}
+                    />
+                  )}
+                </View>
+              );
+            })}
           </View>
         </GestureDetector>
 
-        <View className="flex-row justify-between">
+        <View className="flex-row justify-between px-0.5">
           <Text className="text-caption text-inkSecondary dark:text-gray">{t(`${config.namespace}.min`)}</Text>
           <Text className="text-caption text-inkSecondary dark:text-gray">{t(`${config.namespace}.max`)}</Text>
         </View>

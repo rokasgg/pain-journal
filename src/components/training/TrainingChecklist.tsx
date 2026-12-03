@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { PainSlider } from '@/components/checkin/PainSlider';
+import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
 import { Input } from '@/components/ui/Input';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
@@ -85,8 +85,10 @@ export function TrainingChecklist({ exercises, draft, onChange }: TrainingCheckl
 
             {isExpanded && (
               <View className="gap-3 px-4 pb-4">
-                <PainSlider
-                  label={t('routine.discomfortDuringExercise')}
+                <ScaleSliderCard
+                  preset="pain"
+                  min={0}
+                  title={t('routine.discomfortDuringExercise')}
                   value={detail?.painDiscomfortLevel ?? 0}
                   onChange={(value) => onChange(setDetail(draft, exercise.id, { painDiscomfortLevel: value }))}
                 />

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { PillChip } from '@/components/flareup/ChoiceChips';
-import { PainSlider } from '@/components/checkin/PainSlider';
+import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
 import { PremiumBadge } from '@/components/premium/PremiumBadge';
 import { TrainingChecklist } from '@/components/training/TrainingChecklist';
 import { Input } from '@/components/ui/Input';
@@ -189,17 +189,19 @@ export function TrainingLogBody({ value, onChange }: TrainingLogBodyProps) {
 
         {feelOpen && (
           <View className="gap-4">
-            <PainSlider
-              label={t('routine.painBefore')}
+            <ScaleSliderCard
+              preset="pain"
+              min={0}
+              title={t('routine.painBefore')}
               value={value.painBefore}
               onChange={(painBefore) => onChange({ ...value, painBefore })}
-              restAtMidpoint
             />
-            <PainSlider
-              label={t('routine.painAfter')}
+            <ScaleSliderCard
+              preset="pain"
+              min={0}
+              title={t('routine.painAfter')}
               value={value.painAfter}
               onChange={(painAfter) => onChange({ ...value, painAfter })}
-              restAtMidpoint
             />
             <Input
               label={t('routine.generalNoteLabel')}
