@@ -313,7 +313,7 @@ src/
 - **The app must never suggest a diagnosis.** That's an explicit product decision: it's medical-device territory, and a wrong guess about pain can hurt someone. Always point to a professional plus the summary instead.
 - **Training gating:**
   - Gated on `trainingEnabled` from `resolveTrainingEnabled()`: an explicit `profiles.training_enabled` wins. Otherwise it's on for users who already have routines or picked `primary_goal: 'track_exercises'` in onboarding, which also saves `training_enabled: true`. So existing users keep everything.
-  - What it gates: Home's `TodaysRoutineCard` (the Training card) and weekly-goal card, and the evening check-in's training step; Insights' Training section (`InsightsTrainingCard`) and its Physio section (`PhysioCard`, "Physio visits" row (also shown when `care_status === 'with_professional'`).
+  - What it gates: Home's `TodaysRoutineCard` (the Training card) and `WeekCard`'s training row and weekly goal, and the evening check-in's training step; Insights' Training section (`InsightsTrainingCard`) and its Physio section (`PhysioCard`, "Physio visits" row (also shown when `care_status === 'with_professional'`).
   - A Settings switch, "Training & physio features", sets it explicitly.
 - Columns come from `supabase_journey_migration.sql` (repo root; run once in the SQL editor).
 
@@ -340,8 +340,8 @@ src/
   2. **`CheckinStatusCard`**: today's job, so it's first.
   3. the **red outlined "⚡ Log a flare-up"** button. It's **kept high on purpose**: someone in a flare needs it fast, not after scrolling past stats.
   4. the temporary prompts: `CareStepCard`, `WrapReadyCard`
-  5. **`CheckinWeekCard`** ("This week"). It's passive info, so it sits lower.
-  6. the opt-in training cards (`TodaysRoutineCard`, weekly goal)
+  5. **`WeekCard`** ("This week"). It's passive info, so it sits lower.
+  6. the opt-in `TodaysRoutineCard` (Training)
   7. **`JourneyCard`** (unlocks), **last**. It renders nothing once everything is unlocked and announced.
      - It's usually below the fold now, so `WelcomeGuide`'s `measure()` treats a card that isn't fully on screen as missing. The guide then just fades instead of morphing into an off-screen rect.
 - **There's no separate oak card any more. The oak lives in the header badge** (`DaysSinceHealing`):
@@ -360,9 +360,10 @@ src/
   - **Both rows share the card's single background, with no per-row tint.** A green row tint was tried and rejected as ugly, because it split the card into two backgrounds. Instead, **the check-in due right now** (`getNowAction`) gets a glowing Start pill: `GlowPulse` with `radiusClassName="rounded-full"`, plus a white `Shimmer` band that sweeps across it every ~3s. With reduced motion, the halo stays static and there's no shimmer.
   - Rows are `items-center`, so the icon tile is vertically centred against the text and the accessory.
   - The first-day-evening "optional morning" behaviour is unchanged.
-- **`CheckinWeekCard`:**
-  - Mon–Sun, two dots per day (top = morning, bottom = evening), today framed, and "N of 14 check-ins"
-  - **There's no legend.** A small amber sun and an indigo moon start the two rows, in a leading column that mirrors a day column's geometry so they line up with the dots. The old orange/blue legend described colours the dots never had, since every dot is green.
+- **`WeekCard`** (`src/components/home/WeekCard.tsx`) is **the one week grid on Home.** It replaced `CheckinWeekCard` and `ExerciseWeekCalendar` ("Pratimai šią savaitę"), because two cards with a Mon–Sun row each made users work out which week was which. Don't add another weekday row to Home; add a row to this grid.
+  - Mon–Sun, one dot per row per day: ☀️ morning, 🌙 evening and, when `trainingEnabled` (`showTraining`), 🏋️ training (a teal `barbell`). Today is framed across all rows. The header says "N of 14 check-ins" (check-ins only).
+  - **The training row never shows a dashed "today, not yet" dot**: rest days are fine. Under the grid, the training footer line ("🔥 N weeks in a row" / "Goal reached" / "N more") sits left of the tappable "x / goal this week" pill. The flame WebView and the progress bar were dropped.
+  - **There's no legend.** Small row icons (sun, moon, barbell) start the rows, in a leading column that mirrors a day column's geometry so they line up with the dots. The old orange/blue legend described colours the dots never had, since every dot is green.
   - Its logic is `buildCheckinWeek()` in `src/lib/checkinWeek.ts` (tested), fed by `useCheckinHistory(30)`.
   - Every dot state (grey / dashed "today, not yet" / filled) is a stacked layer shown via opacity, so logging a check-in never swaps classes on a mounted element.
 
@@ -472,13 +473,13 @@ src/
   - **Premium:** the library, presets, logging, the Home training card, the weekly goal and the evening step are **free** (daily habit). Only the AI import (`routine/new`, `routine/review`, the `generate-routine` function) is Premium, under the existing `'routines'` feature id, whose copy now reads "Import from your physio". Training findings stay Premium through the Findings gate.
   - `useJourney`'s `resolveTrainingEnabled()` still counts "has any preset" as training on, for users who never answered the question.
   - `routine/view`, `routine/[id]`, `routine/edit/[id]`, `routine/complete/[id]`, `RoutineExercisesEditor`, `ExerciseLogChecklist` and `lib/exerciseLog.ts` were deleted with this change. `exercises` is in `delete-account`'s `USER_TABLES` (redeploy `delete-account`), and `scripts/seed-test-user.ts` seeds the library, two presets and new-shape logs.
-  - `checkins.did_exercises` (asked in `EveningFields.tsx`, alongside `exercise_intensity`/`exercise_hours`/`exercise_notes`) is **not** a duplicate of `RoutineTrainingStep` and was deliberately left visible/unconditional for every user, routine or not — it means *other* physical activity (gym, a run, sports), while the routine step is specifically about the prescribed exercises. Only the `checkin.didExercisesInfo`/`checkin.didExercises` copy was reworded to make that scope explicit, since the original wording didn't distinguish the two. Consequently, Home's training card (`ExerciseWeekCalendar`) **never sources from `checkins.did_exercises`**. It tracks routine adherence only (non-`SKIPPED` `exercise_logs`, bucketed by local day), and a user with no routine sees an empty week by design.
+  - `checkins.did_exercises` (asked in `EveningFields.tsx`, alongside `exercise_intensity`/`exercise_hours`/`exercise_notes`) is **not** a duplicate of `RoutineTrainingStep` and was deliberately left visible/unconditional for every user, routine or not — it means *other* physical activity (gym, a run, sports), while the routine step is specifically about the prescribed exercises. Only the `checkin.didExercisesInfo`/`checkin.didExercises` copy was reworded to make that scope explicit, since the original wording didn't distinguish the two. Consequently, Home's training row (in `WeekCard`) **never sources from `checkins.did_exercises`**. It tracks routine adherence only (non-`SKIPPED` `exercise_logs`, bucketed by local day), and a user with no routine sees an empty week by design.
   - **It's a weekly goal, not a daily streak**, by explicit decision, because physios prescribe rest days and **a rest day must never visually "break" anything.** The old chain connectors between consecutive flame days were removed for exactly that reason.
-    - The card shows "x / goal this week" with a progress bar, Mon–Sun flames for trained days, and one footer line: "🔥 N weeks in a row" when N ≥ 2, else "Goal reached", else "N more".
+    - It lives in Home's `WeekCard` as the training row (a dot per trained day), plus "x / goal this week" and one footer line: "🔥 N weeks in a row" when N ≥ 2, else "Goal reached", else "N more".
     - Tapping the "x / goal" pill opens an `ActionSheet` (1–7). The goal is saved to `profiles.weekly_training_goal` (default 3), so read it as `profile?.weekly_training_goal ?? 3`.
     - The first time the goal is hit in a week, a single `haptics.success()` fires, remembered per week in the persisted `useTrainingStore` (`celebratedWeeks`).
     - The logic is `weeklyTrainingProgress()` in `src/lib/trainingInsights.ts`. A session is a **distinct local day**. `weeksInARow` counts consecutive completed past weeks that met the goal, plus this week once met; an unfinished current week never resets it.
-    - Home fetches `useExerciseLogHistory(84)` (~12 weeks) so the run can be counted.
+    - `WeekCard` fetches `useExerciseLogHistory(84)` (~12 weeks) so the run can be counted.
   - **Training payoff ("Is it working?"):**
     - `exercise_logs.pain_before`/`pain_after` are optional 0–10 values. They come from `supabase_training_payoff_migration.sql` (repo root; run once in the SQL editor, which also adds `profiles.weekly_training_goal`).
     - They're asked via two `PainSlider`s (`restAtMidpoint`, saved `null` if untouched) inside `TrainingLogBody`'s collapsed "How did it feel?" (`training/log.tsx` and `RoutineTrainingStep`).
@@ -674,7 +675,7 @@ src/
     - A stage change crossfades old → new over 300ms, with the new one scaling 0.96 → 1 from the bottom centre. The outgoing stage is derived during render, not in an effect.
     - With reduced motion, only the fade plays.
     - **It has no celebration animation any more.** The `watered` prop and `oak-water-overlay.svg` were removed; the animated oaks are `src/components/oak/` (below). A full `oak-watered.svg` drawn as a sapling was tried before that and deleted: crossfading to it made a mighty oak briefly shrink, which broke the never-regresses rule.
-  - **WebView gotcha (still applies to `ExerciseWeekCalendar`'s flame):** don't add `alignItems`/`justifyContent` to a `View` wrapping a `flex: 1` `WebView`. It collapses to zero width, because the default `stretch` is what gave it a width. Give the `WebView` an explicit `width: '100%', height: '100%'` instead.
+  - **WebView gotcha (for any future WebView; the last one, `ExerciseWeekCalendar`'s flame, is gone):** don't add `alignItems`/`justifyContent` to a `View` wrapping a `flex: 1` `WebView`. It collapses to zero width, because the default `stretch` is what gave it a width. Give the `WebView` an explicit `width: '100%', height: '100%'` instead.
   - It's used in the Home healing chip, the splash (stage 5), `UnlockProgressSheet`, `OnboardingIntro` (stage 1) and the Wrap intro slide. Its accessibility label is `oak.a11y` ("Ąžuolas, Gilė").
 - **Animated oak** (`src/components/oak/`): vector only (react-native-svg + Reanimated + `haptics`), with no GIF or Lottie. **There is one oak**, and its stage is always `getOakStage` (logged check-in days). Two moments draw it:
   - **Check-ins: `CheckinSkyScene`**, used by the check-in complete screen (below). The user picked a sun & moon metaphor, meaning "you showed up today", after the old single falling drop looked bad.

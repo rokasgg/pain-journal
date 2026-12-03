@@ -1,35 +1,30 @@
 import { AboutMeCard } from '@/components/home/AboutMeCard';
 import { CareStepCard } from '@/components/home/CareStepCard';
 import { CheckinStatusCard } from '@/components/home/CheckinStatusCard';
-import { CheckinWeekCard } from '@/components/home/CheckinWeekCard';
 import { DaysSinceHealing } from '@/components/home/DaysSinceHealing';
-import { ExerciseWeekCalendar } from '@/components/home/ExerciseWeekCalendar';
 import { JourneyCard } from '@/components/home/JourneyCard';
 import { TodaysRoutineCard } from '@/components/home/TodaysRoutineCard';
+import { WeekCard } from '@/components/home/WeekCard';
 import { WelcomeGuide } from '@/components/home/WelcomeGuide';
 import { WrapReadyCard } from '@/components/home/WrapReadyCard';
 import { AnimatedCheckmark } from '@/components/ui/AnimatedCheckmark';
-import { useExerciseLogHistory } from '@/hooks/useExerciseLogs';
 import { useJourney } from '@/hooks/useJourney';
-import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useSession } from '@/hooks/useSession';
 import { useTodayStatus } from '@/hooks/useTodayStatus';
 import { getNowAction, isMorningOptionalToday, type CheckinAction } from '@/lib/checkinTiming';
 import { formatHeadingDate } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
-import { weeklyTrainingProgress } from '@/lib/trainingInsights';
 import { useJourneyStore } from '@/store/useJourneyStore';
 import { useOnboardingCompleteStore } from '@/store/useOnboardingCompleteStore';
 import { haptics } from '@/utils/haptics';
-import { toast } from '@/utils/toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useToday, useTodayStore } from '@/store/useTodayStore';
+import { useTodayStore } from '@/store/useTodayStore';
 
 const POST_TRANSITION_DELAY_MS = 450;
 const WELCOME_OPEN_DELAY_MS = 300;
@@ -43,7 +38,6 @@ export default function HomeScreen() {
   // New-user journey: training cards only appear once the user opts in (care
   // step / Settings) or already uses them — see lib/journey.ts.
   const { trainingEnabled, state: journeyState, isLoading: journeyLoading } = useJourney();
-  const { profile } = useProfile();
   const [refreshing, setRefreshing] = useState(false);
   // TEMP long-press-the-title debug trigger for previewing the success
   // checkmark animation. Onboarding no longer plays it: it ended in two
@@ -98,23 +92,6 @@ export default function HomeScreen() {
     setTimeout(() => router.push(`/checkin/${action}`), NAVIGATE_AFTER_CLOSE_MS);
   };
 
-  // Routine-adherence weekly goal, not a generic "were you active today" —
-  // a day counts only when the prescribed routine was actually logged (FULL
-  // or PARTIAL), regardless of the evening check-in's separate, unrelated
-  // `did_exercises` question. ~12 weeks fetched so weeks-in-a-row can count.
-  const { logs: exerciseLogs } = useExerciseLogHistory(84);
-  const updateProfile = useUpdateProfile();
-  const weeklyGoal = profile?.weekly_training_goal ?? 3;
-  const today = useToday();
-  const trainingProgress = useMemo(
-    () => weeklyTrainingProgress(exerciseLogs, weeklyGoal, today),
-    [exerciseLogs, weeklyGoal, today],
-  );
-  const handleChangeGoal = async (goal: number) => {
-    const { error } = await updateProfile.mutateAsync({ weekly_training_goal: goal });
-    if (error) toast.error(error);
-  };
-
   const handleRefresh = async () => {
     setRefreshing(true);
     await queryClient.refetchQueries({
@@ -165,18 +142,11 @@ export default function HomeScreen() {
 
         <WrapReadyCard />
 
-        <CheckinWeekCard />
+        {/* One week grid: morning, evening and (when on) training rows. The
+            training row and weekly goal are free (daily habit). */}
+        <WeekCard showTraining={trainingEnabled} />
 
-        {/* Logging exercises and the weekly goal are free (daily habit). */}
         {trainingEnabled && <TodaysRoutineCard />}
-
-        {trainingEnabled && (
-          <ExerciseWeekCalendar
-            progress={trainingProgress}
-            onChangeGoal={handleChangeGoal}
-            onSelectDate={(date) => router.push(`/history/day/${date}`)}
-          />
-        )}
 
         <JourneyCard
           progressCardRef={progressCardRef}

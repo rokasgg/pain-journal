@@ -77,7 +77,7 @@ export const lt: typeof en = {
     healingDayLabel: 'gijimo diena',
     oakBadgeA11y: 'Gijimo diena {{day}}. Ąžuolas: {{stage}}.',
     setHealingDate: 'Nurodyti gijimo datą',
-    exerciseWeekTitle: 'Pratimai šią savaitę',
+    trainingRow: 'Treniruotė',
     topTriggersTitle: 'Dažniausi šios savaitės skausmą provokuojantys veiksniai',
     noTriggersThisWeek: 'Šią savaitę skausmą provokuojančių veiksnių dar nepažymėta.',
     physioSummaryTitle: 'DI parengta suvestinė',

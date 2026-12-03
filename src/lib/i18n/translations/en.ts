@@ -75,7 +75,7 @@ export const en = {
     healingDayLabel: 'day of healing',
     oakBadgeA11y: 'Day {{day}} of healing. Oak: {{stage}}.',
     setHealingDate: 'Set healing date',
-    exerciseWeekTitle: 'Exercise this week',
+    trainingRow: 'Training',
     topTriggersTitle: 'Top Triggers This Week',
     noTriggersThisWeek: 'No triggers logged yet this week.',
     physioSummaryTitle: 'AI Generated Short Summary',
