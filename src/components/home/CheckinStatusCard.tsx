@@ -25,7 +25,7 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { hourToTime } from '@/lib/time';
 
-const LOCKED_OPACITY = 0.6;
+const LOCKED_OPACITY = 0.65; // 0.6 put the title just under 4.5:1 on white
 
 type RowState = 'done' | 'locked' | 'ready';
 
@@ -120,7 +120,7 @@ function Shimmer({ width }: { width: number }) {
 // quiet tonal pill. Both states are always-rendered layers shown via opacity,
 // with text colour through `style`, so the className never changes on a
 // mounted element (NativeWind upgrade gotcha).
-function StartButton({ glowing }: { glowing: boolean }) {
+function StartButton({ glowing, label }: { glowing: boolean; label?: string }) {
   const { t } = useTranslation();
   const scheme = useColorScheme();
   const [width, setWidth] = useState(0);
@@ -139,7 +139,7 @@ function StartButton({ glowing }: { glowing: boolean }) {
         />
         <View className="absolute inset-0 bg-primary dark:bg-primaryDark" style={{ opacity: glowing ? 1 : 0 }} />
         <Text className="text-sm font-semibold" style={{ color: glowing ? filledText : quietText }}>
-          {t('home.start')}
+          {label ?? t('home.start')}
         </Text>
         {glowing && <Shimmer width={width} />}
       </View>
@@ -178,7 +178,7 @@ function CheckinRow({ kind, state, subtitle, accessory, isLast }: CheckinRowProp
           <Text className="text-base font-semibold text-black dark:text-white" style={{ opacity: dim }}>
             {t(meta.titleKey)}
           </Text>
-          <Text className="text-sm text-gray">{subtitle}</Text>
+          <Text className="text-sm text-strongGray dark:text-gray">{subtitle}</Text>
         </View>
         {accessory}
       </View>
@@ -222,7 +222,7 @@ export function CheckinStatusCard() {
   // not a live countdown (pressure for no gain). Short enough that the title
   // stays on one line.
   const unlockLabel = (
-    <Text className="text-sm text-gray">{t('home.fromTime', { time: hourToTime(EVENING_UNLOCK_HOUR) })}</Text>
+    <Text className="text-sm text-strongGray dark:text-gray">{t('home.fromTime', { time: hourToTime(EVENING_UNLOCK_HOUR) })}</Text>
   );
 
   const morningState: RowState = morningDone ? 'done' : 'ready';
@@ -254,11 +254,15 @@ export function CheckinStatusCard() {
           kind="training"
           state="ready"
           subtitle={
-            weekly.goalMet
-              ? t('training.goalReached')
-              : `${weekly.count} / ${weekly.goal} ${t('training.thisWeek')}`
+            trainingLog
+              ? `${t('training.doneToday')} · ${weekly.count} / ${weekly.goal} ${t('training.thisWeek')}`
+              : weekly.goalMet
+                ? t('training.goalReached')
+                : `${weekly.count} / ${weekly.goal} ${t('training.thisWeek')}`
           }
-          accessory={trainingLog ? doneBadge : <StartButton glowing={false} />}
+          // ✓ means the weekly goal is met, not "logged today": some people
+          // train twice a day, so "Įrašyti" stays until the goal is reached.
+          accessory={weekly.goalMet ? doneBadge : <StartButton glowing={false} label={t('training.logShort')} />}
           isLast
         />
       )}

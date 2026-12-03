@@ -1299,6 +1299,8 @@ export const en = {
     minutes: '{{m}} min',
   },
   training: {
+    doneToday: 'Done today',
+    logShort: 'Log',
     thisWeek: 'this week',
     changeGoal: 'Change weekly training goal',
     goalOption: '{{count}} per week',

@@ -1305,6 +1305,8 @@ export const lt: typeof en = {
     minutes: '{{m}} min.',
   },
   training: {
+    doneToday: 'Šiandien atlikta',
+    logShort: 'Įrašyti',
     thisWeek: 'šią savaitę',
     changeGoal: 'Keisti savaitės treniruočių tikslą',
     goalOption: '{{count}} per savaitę',
