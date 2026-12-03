@@ -313,7 +313,7 @@ src/
 - **The app must never suggest a diagnosis.** That's an explicit product decision: it's medical-device territory, and a wrong guess about pain can hurt someone. Always point to a professional plus the summary instead.
 - **Training gating:**
   - Gated on `trainingEnabled` from `resolveTrainingEnabled()`: an explicit `profiles.training_enabled` wins. Otherwise it's on for users who already have routines or picked `primary_goal: 'track_exercises'` in onboarding, which also saves `training_enabled: true`. So existing users keep everything.
-  - What it gates: Home's `TodaysRoutineCard` (the Training card) and `WeekCard`'s training row and weekly goal, and the evening check-in's training step; Insights' Training section (`InsightsTrainingCard`) and its Physio section (`PhysioCard`, "Physio visits" row (also shown when `care_status === 'with_professional'`).
+  - What it gates: `CheckinStatusCard`'s Training row and `WeekCard`'s training row and weekly goal, and the evening check-in's training step; Insights' Training section (`InsightsTrainingCard`) and its Physio section (`PhysioCard`, "Physio visits" row (also shown when `care_status === 'with_professional'`).
   - A Settings switch, "Training & physio features", sets it explicitly.
 - Columns come from `supabase_journey_migration.sql` (repo root; run once in the SQL editor).
 
@@ -341,8 +341,7 @@ src/
   3. the **red outlined "⚡ Log a flare-up"** button. It's **kept high on purpose**: someone in a flare needs it fast, not after scrolling past stats.
   4. the temporary prompts: `CareStepCard`, `WrapReadyCard`
   5. **`WeekCard`** ("This week"). It's passive info, so it sits lower.
-  6. the opt-in `TodaysRoutineCard` (Training)
-  7. **`JourneyCard`** (unlocks), **last**. It renders nothing once everything is unlocked and announced.
+  6. **`JourneyCard`** (unlocks), **last**. It renders nothing once everything is unlocked and announced.
      - It's usually below the fold now, so `WelcomeGuide`'s `measure()` treats a card that isn't fully on screen as missing. The guide then just fades instead of morphing into an off-screen rect.
 - **There's no separate oak card any more. The oak lives in the header badge** (`DaysSinceHealing`):
   - **Once a healing date is set**, it's a plain badge to the right of "Today", vertically centred with it. It has no background, ring or clip: the current-stage icon oak at 40pt, then the healing day as a big number (22pt bold) over "day of healing" / "gijimo diena" (13pt).
@@ -355,14 +354,14 @@ src/
 - **`CheckinStatusCard`** has both check-ins in **one card**:
   - an amber sun / indigo moon tile per row
   - **done:** a filled ✓ and "Done". It's deliberately **not tappable** (explicit decision).
-  - **evening before 16:00:** "Opens at 16:00" plus an "in 3 h 51 min" chip, refreshed every minute by a local tick
+  - **evening before 16:00:** a small muted "nuo 16:00" on the right (no pill, no live countdown), and the tile + title dimmed to 0.6 opacity (`LOCKED_OPACITY`) so only the morning reads as actionable. Don't go lower: it looks broken.
   - **ready:** a "Start" pill, and the whole row is tappable
   - **Both rows share the card's single background, with no per-row tint.** A green row tint was tried and rejected as ugly, because it split the card into two backgrounds. Instead, **the check-in due right now** (`getNowAction`) gets a glowing Start pill: `GlowPulse` with `radiusClassName="rounded-full"`, plus a white `Shimmer` band that sweeps across it every ~3s. With reduced motion, the halo stays static and there's no shimmer.
   - Rows are `items-center`, so the icon tile is vertically centred against the text and the accessory.
   - The first-day-evening "optional morning" behaviour is unchanged.
 - **`WeekCard`** (`src/components/home/WeekCard.tsx`) is **the one week grid on Home.** It replaced `CheckinWeekCard` and `ExerciseWeekCalendar` ("Pratimai šią savaitę"), because two cards with a Mon–Sun row each made users work out which week was which. Don't add another weekday row to Home; add a row to this grid.
-  - Mon–Sun, one dot per row per day: ☀️ morning, 🌙 evening and, when `trainingEnabled` (`showTraining`), 🏋️ training (a teal `barbell`). Today is framed across all rows. The header says "N of 14 check-ins" (check-ins only).
-  - **The training row never shows a dashed "today, not yet" dot**: rest days are fine. Under the grid, the training footer line ("🔥 N weeks in a row" / "Goal reached" / "N more") sits left of the tappable "x / goal this week" pill. The flame WebView and the progress bar were dropped.
+  - Mon–Sun, one dot per row per day: ☀️ morning, 🌙 evening and, when `trainingEnabled` (`showTraining`), 🏋️ training (a green `barbell`). Today is framed across all rows. **The header is only "This week" and "N of 14 check-ins"**: the training goal is *not* repeated here (it was shown three times).
+  - **"Not yet today" is a plain solid outlined circle on all three rows.** Dashed circles read as loading spinners. **The training row's empty-slot dots are much fainter than the check-in ones** (`TRAINING_PLACEHOLDER_OPACITY`, 0.35 vs 1), so an on-track 3-a-week week doesn't look like a row of misses.
   - **There's no legend.** Small row icons (sun, moon, barbell) start the rows, in a leading column that mirrors a day column's geometry so they line up with the dots. The old orange/blue legend described colours the dots never had, since every dot is green.
   - Its logic is `buildCheckinWeek()` in `src/lib/checkinWeek.ts` (tested), fed by `useCheckinHistory(30)`.
   - Every dot state (grey / dashed "today, not yet" / filled) is a stacked layer shown via opacity, so logging a check-in never swaps classes on a mounted element.
@@ -465,7 +464,7 @@ src/
   - **Where it's used:**
     - **`src/app/training/log.tsx`** (pushed page, `?preset=<id>` pre-ticks one): Save is disabled until something is ticked; then toast first, then `router.back()`. It replaced `routine/complete/[id].tsx`.
     - **`RoutineTrainingStep.tsx`**, the evening check-in pre-step: "Did you do your exercises today?" (`YesNoField`) → Yes reveals `TrainingLogBody`. "Next" saves and advances in one tap, and stays on the step if the save fails. If a workout is already logged today it offers to append a note instead (one workout a day is assumed). **`CheckinForm`'s prop is `showTrainingStep`**, which `checkin/[type].tsx` sets from `useJourney().trainingEnabled` (evening, not late).
-    - **Home `TodaysRoutineCard`** is now the "Training" card: "Log training", or "Training logged at HH:mm", plus a "My exercises ›" link.
+    - **Home's Training is the third row of `CheckinStatusCard`** (green barbell tile; `TodaysRoutineCard` was deleted). It shows only when `trainingEnabled`, and is **always tappable**, even once logged: it opens `training/exercises` ("My exercises"), not the log form, because the way a workout starts is to be reworked later. The subtitle is the weekly progress ("0 / 3 this week", or "Weekly goal reached 🎉"); a ✓ badge when something is logged today, otherwise a quiet Start pill (never glowing: the glow is for the due-now check-in).
   - **`src/app/training/exercises.tsx`, "My exercises":** `SettingsSection`s for the exercises (tap → `training/exercise/[id]`), the presets (tap → `training/preset/[id]`), and "Import from your physio" (→ `routine/new`, or the paywall when free), plus a "Log training" button. `[id]` = `new` creates.
     - `training/exercise/[id]`: name (required) + the four optional fields, Save in the header (`HeaderSaveButton` via `headerRightWithoutGlass`), and Archive behind a destructive `ConfirmModal`. Archiving hides it from logging; **typing the name again brings it back**.
     - `training/preset/[id]`: name + a tick list of library exercises, "Show when logging", and Delete (a destructive `ConfirmModal` whose copy says the exercises and the logged workouts stay).
@@ -475,8 +474,8 @@ src/
   - `routine/view`, `routine/[id]`, `routine/edit/[id]`, `routine/complete/[id]`, `RoutineExercisesEditor`, `ExerciseLogChecklist` and `lib/exerciseLog.ts` were deleted with this change. `exercises` is in `delete-account`'s `USER_TABLES` (redeploy `delete-account`), and `scripts/seed-test-user.ts` seeds the library, two presets and new-shape logs.
   - `checkins.did_exercises` (asked in `EveningFields.tsx`, alongside `exercise_intensity`/`exercise_hours`/`exercise_notes`) is **not** a duplicate of `RoutineTrainingStep` and was deliberately left visible/unconditional for every user, routine or not — it means *other* physical activity (gym, a run, sports), while the routine step is specifically about the prescribed exercises. Only the `checkin.didExercisesInfo`/`checkin.didExercises` copy was reworded to make that scope explicit, since the original wording didn't distinguish the two. Consequently, Home's training row (in `WeekCard`) **never sources from `checkins.did_exercises`**. It tracks routine adherence only (non-`SKIPPED` `exercise_logs`, bucketed by local day), and a user with no routine sees an empty week by design.
   - **It's a weekly goal, not a daily streak**, by explicit decision, because physios prescribe rest days and **a rest day must never visually "break" anything.** The old chain connectors between consecutive flame days were removed for exactly that reason.
-    - It lives in Home's `WeekCard` as the training row (a dot per trained day), plus "x / goal this week" and one footer line: "🔥 N weeks in a row" when N ≥ 2, else "Goal reached", else "N more".
-    - Tapping the "x / goal" pill opens an `ActionSheet` (1–7). The goal is saved to `profiles.weekly_training_goal` (default 3), so read it as `profile?.weekly_training_goal ?? 3`.
+    - It shows in Home's `WeekCard` as the training row (a dot per trained day) and as the Training row's subtitle "x / goal this week". The old "🔥 N weeks in a row" footer is no longer shown anywhere (`weeksInARow` is still computed).
+    - The goal is changed on **My exercises** (a "Change weekly training goal" row opening an `ActionSheet`, 1–7), via `useWeeklyTraining()` (`src/hooks/useWeeklyTraining.ts`, which also owns the once-per-week success buzz, enabled only by the Training row). The goal is saved to `profiles.weekly_training_goal` (default 3), so read it as `profile?.weekly_training_goal ?? 3`.
     - The first time the goal is hit in a week, a single `haptics.success()` fires, remembered per week in the persisted `useTrainingStore` (`celebratedWeeks`).
     - The logic is `weeklyTrainingProgress()` in `src/lib/trainingInsights.ts`. A session is a **distinct local day**. `weeksInARow` counts consecutive completed past weeks that met the goal, plus this week once met; an unfinished current week never resets it.
     - `WeekCard` fetches `useExerciseLogHistory(84)` (~12 weeks) so the run can be counted.
@@ -536,7 +535,7 @@ src/
      - A grouped list card was tried at the bottom; it took too much room to sit at the top.
      - The tile `Pressable`s take only a `className`, never a `style` function, because NativeWind's Pressable wrapper drops a style function's result when a `className` is also set.
      - **A pending "did your visit happen?" is a banner above the tiles, not a dot on a tile:** it's something to answer, not a tool to browse for. **`VisitOverdueBanner`** (`components/insights/`) has Yes (→ `physio-visit/new?date=…`) and "No, reschedule" (a date picker, saved via `useRescheduleNextVisit()`, which passes `muscle_findings` through). The Physio card on `insights/visit` renders the same banner (`variant="inset"`). It's shown only for Premium (`overdueNextVisit`).
-  - **Moved off the page:** training (Home keeps `TodaysRoutineCard` and the weekly goal; "Is it working?" became findings), physio visits and the AI reports (now on `insights/visit`). `WeekFindings`, `InsightsTrainingCard` and `AskAiCard` were deleted. `primary_goal: 'prepare_for_appointments'` no longer reorders anything.
+  - **Moved off the page:** training (Home keeps the Training row and the weekly goal; "Is it working?" became findings), physio visits and the AI reports (now on `insights/visit`). `WeekFindings`, `InsightsTrainingCard` and `AskAiCard` were deleted. `primary_goal: 'prepare_for_appointments'` no longer reorders anything.
   - **Flare-up detective** (`insights/flare-ups` shows `FlarePatternsCard` in full; its strongest pattern is the top finding):
      - **Your usual:** the median of each factor over non-flare days in the last 90 days, needing ≥5 days. The factors are sleep hours/quality and morning stiffness (that morning), and evening pain, screen time, activity, steps and trained (the day before). "Trained" only counts when training is tracked; otherwise it's left out rather than read as "never trains".
      - **A lead-up** compares the ~36 h before `occurred_at` with that usual. Thresholds: sleep ≥1 h less, quality ≥2 lower, stiffness/evening pain ≥2 higher, the next screen-time bucket up, activity ±3, steps <70% or >150%. A morning check-in created after the flare is ignored (it may be caused by it). For a flare before 06:00, "the night before" is the previous morning's answer.

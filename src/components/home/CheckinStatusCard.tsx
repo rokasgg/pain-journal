@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, useColorScheme, View } from 'react-native';
 import Animated, {
@@ -16,18 +16,24 @@ import Animated, {
 
 import { GlowPulse } from '@/components/ui/GlowPulse';
 
+import { useTodayTrainingLog } from '@/hooks/useExerciseLogs';
 import { useJourney } from '@/hooks/useJourney';
+import { useWeeklyTraining } from '@/hooks/useWeeklyTraining';
 import { useTodayStatus } from '@/hooks/useTodayStatus';
 import { EVENING_UNLOCK_HOUR, getNowAction, isMorningOptionalToday, type CheckinAction } from '@/lib/checkinTiming';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { hourToTime } from '@/lib/time';
 
+const LOCKED_OPACITY = 0.6;
+
 type RowState = 'done' | 'locked' | 'ready';
 
+type RowKind = CheckinAction | 'training';
+
 const ROW_META: Record<
-  CheckinAction,
-  { icon: keyof typeof Ionicons.glyphMap; tile: string; iconColor: string; titleKey: string; href: '/checkin/morning' | '/checkin/evening' }
+  RowKind,
+  { icon: keyof typeof Ionicons.glyphMap; tile: string; iconColor: string; titleKey: string; href: Href }
 > = {
   morning: {
     icon: 'sunny-outline',
@@ -42,6 +48,17 @@ const ROW_META: Record<
     iconColor: '#4f46e5',
     titleKey: 'home.eveningCheckin',
     href: '/checkin/evening',
+  },
+  // Not a check-in: the third row sends people to "My exercises", where the
+  // workout is logged (that flow may change later).
+  training: {
+    icon: 'barbell-outline',
+    // Green family only: orange and indigo stay reserved for morning and
+    // evening, where they carry meaning.
+    tile: 'bg-accentMuted dark:bg-primaryDark/20',
+    iconColor: colors.accent,
+    titleKey: 'training.title',
+    href: '/training/exercises' as Href,
   },
 };
 
@@ -108,7 +125,7 @@ function StartButton({ glowing }: { glowing: boolean }) {
   const scheme = useColorScheme();
   const [width, setWidth] = useState(0);
   const filledText = colors.white;
-  const quietText = scheme === 'dark' ? colors.primaryDark : colors.primary;
+  const quietText = scheme === 'dark' ? colors.primaryDark : colors.accent;
 
   return (
     <GlowPulse active={glowing} radiusClassName="rounded-full">
@@ -117,7 +134,7 @@ function StartButton({ glowing }: { glowing: boolean }) {
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
         <View
-          className="absolute inset-0 bg-primaryMuted dark:bg-primaryMutedDark"
+          className="absolute inset-0 bg-accentMuted dark:bg-primaryDark/20"
           style={{ opacity: glowing ? 0 : 1 }}
         />
         <View className="absolute inset-0 bg-primary dark:bg-primaryDark" style={{ opacity: glowing ? 1 : 0 }} />
@@ -131,7 +148,7 @@ function StartButton({ glowing }: { glowing: boolean }) {
 }
 
 interface CheckinRowProps {
-  kind: CheckinAction;
+  kind: RowKind;
   state: RowState;
   subtitle: string;
   accessory: ReactNode;
@@ -141,18 +158,26 @@ interface CheckinRowProps {
 function CheckinRow({ kind, state, subtitle, accessory, isLast }: CheckinRowProps) {
   const { t } = useTranslation();
   const meta = ROW_META[kind];
+  // A row that isn't available yet (evening before 16:00) is dimmed so only
+  // the morning reads as the thing to do. Not lower: it should look "not yet",
+  // not broken. Applied via `style`, never a class swap.
+  const dim = state === 'locked' ? LOCKED_OPACITY : 1;
+  const scheme = useColorScheme();
+  const iconColor = kind === 'training' && scheme === 'dark' ? colors.primaryDark : meta.iconColor;
 
   const content = (
     <View className="flex-row items-center gap-3.5 pl-4">
-      <View className={`h-11 w-11 items-center justify-center rounded-xl ${meta.tile}`}>
-        <Ionicons name={meta.icon} size={22} color={meta.iconColor} />
+      <View className={`h-11 w-11 items-center justify-center rounded-xl ${meta.tile}`} style={{ opacity: dim }}>
+        <Ionicons name={meta.icon} size={22} color={iconColor} />
       </View>
       <View
         className={`flex-1 flex-row items-center gap-3 py-4 pr-4 ${isLast ? '' : 'border-b border-borderLight dark:border-borderDark'
           }`}
       >
         <View className="flex-1 justify-center gap-0.5">
-          <Text className="text-base font-semibold text-black dark:text-white">{t(meta.titleKey)}</Text>
+          <Text className="text-base font-semibold text-black dark:text-white" style={{ opacity: dim }}>
+            {t(meta.titleKey)}
+          </Text>
           <Text className="text-sm text-gray">{subtitle}</Text>
         </View>
         {accessory}
@@ -179,7 +204,9 @@ function CheckinRow({ kind, state, subtitle, accessory, isLast }: CheckinRowProp
 export function CheckinStatusCard() {
   const { t } = useTranslation();
   const { morningDone, eveningDone, eveningUnlocked } = useTodayStatus();
-  const { state: journey } = useJourney();
+  const { state: journey, trainingEnabled } = useJourney();
+  const { log: trainingLog } = useTodayTrainingLog();
+  const { progress: weekly } = useWeeklyTraining({ celebrate: trainingEnabled });
   const now = useMinuteTick();
   const hour = now.getHours();
 
@@ -218,8 +245,23 @@ export function CheckinStatusCard() {
         accessory={
           eveningDone ? doneBadge : eveningUnlocked ? <StartButton glowing={nowAction === 'evening'} /> : unlockLabel
         }
-        isLast
+        isLast={!trainingEnabled}
       />
+      {trainingEnabled && (
+        // Always tappable (state 'ready'), even once logged: it opens the
+        // exercise area, and a second workout is allowed.
+        <CheckinRow
+          kind="training"
+          state="ready"
+          subtitle={
+            weekly.goalMet
+              ? t('training.goalReached')
+              : `${weekly.count} / ${weekly.goal} ${t('training.thisWeek')}`
+          }
+          accessory={trainingLog ? doneBadge : <StartButton glowing={false} />}
+          isLast
+        />
+      )}
     </View>
   );
 }

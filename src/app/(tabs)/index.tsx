@@ -3,7 +3,6 @@ import { CareStepCard } from '@/components/home/CareStepCard';
 import { CheckinStatusCard } from '@/components/home/CheckinStatusCard';
 import { DaysSinceHealing } from '@/components/home/DaysSinceHealing';
 import { JourneyCard } from '@/components/home/JourneyCard';
-import { TodaysRoutineCard } from '@/components/home/TodaysRoutineCard';
 import { WeekCard } from '@/components/home/WeekCard';
 import { WelcomeGuide } from '@/components/home/WelcomeGuide';
 import { WrapReadyCard } from '@/components/home/WrapReadyCard';
@@ -17,6 +16,7 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { useJourneyStore } from '@/store/useJourneyStore';
 import { useOnboardingCompleteStore } from '@/store/useOnboardingCompleteStore';
+import { useTodayStore } from '@/store/useTodayStore';
 import { haptics } from '@/utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,7 +24,6 @@ import { Link, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTodayStore } from '@/store/useTodayStore';
 
 const POST_TRANSITION_DELAY_MS = 450;
 const WELCOME_OPEN_DELAY_MS = 300;
@@ -130,11 +129,13 @@ export default function HomeScreen() {
         <Link href="/flare-up/new" asChild>
           <Pressable
             accessibilityRole="button"
-            hitSlop={8}
-            className="h-[30px] flex-row items-center justify-center gap-1.5 rounded-xl bg-surface active:opacity-80 dark:bg-surfaceDark"
+            className="h-[54px] flex-row items-center gap-3 rounded-2xl bg-surface px-4 active:opacity-80 dark:bg-surfaceDark"
           >
-            <Ionicons name="flash" size={14} color="#dc2626" />
-            <Text className="text-label font-medium text-black dark:text-white">{t('home.logFlareUp')}</Text>
+            <View className="h-8 w-8 items-center justify-center rounded-lg bg-red-100 dark:bg-red-950">
+              <Ionicons name="flash" size={16} color="#dc2626" />
+            </View>
+            <Text className="flex-1 text-label font-medium text-black dark:text-white">{t('home.logFlareUp')}</Text>
+            <Ionicons name="chevron-forward" size={18} color="#8e8e93" />
           </Pressable>
         </Link>
 
@@ -146,8 +147,6 @@ export default function HomeScreen() {
         {/* One week grid: morning, evening and (when on) training rows. The
             training row and weekly goal are free (daily habit). */}
         <WeekCard showTraining={trainingEnabled} />
-
-        {trainingEnabled && <TodaysRoutineCard />}
 
         <JourneyCard
           progressCardRef={progressCardRef}

@@ -1,40 +1,46 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { Text, View } from 'react-native';
 
-import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
 import { useCheckinHistory } from '@/hooks/useCheckins';
-import { useExerciseLogHistory } from '@/hooks/useExerciseLogs';
-import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { useWeeklyTraining } from '@/hooks/useWeeklyTraining';
 import { buildCheckinWeek } from '@/lib/checkinWeek';
 import { WEEKDAY_LABELS_BY_LOCALE } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { weeklyTrainingProgress } from '@/lib/trainingInsights';
+import { colors } from '@/lib/theme';
 import { useToday } from '@/store/useTodayStore';
-import { useTrainingStore } from '@/store/useTrainingStore';
-import { haptics } from '@/utils/haptics';
-import { toast } from '@/utils/toast';
 
 // Same amber sun / indigo moon as CheckinStatusCard's row tiles.
 const MORNING_ICON_COLOR = '#d97706';
 const EVENING_ICON_COLOR = '#4f46e5';
-const TRAINING_ICON_COLOR = '#0d9488';
-
-const GOAL_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+const TRAINING_ICON_COLOR = colors.accent;
+const TRAINING_PLACEHOLDER_OPACITY = 0.45;
 
 // One slot. Every visual state is a layer that's always rendered and shown via
 // `style.opacity`: logging must not swap classes on a mounted element
-// (NativeWind upgrade gotcha, CLAUDE.md).
-function Dot({ logged, pendingToday }: { logged: boolean; pendingToday: boolean }) {
+// (NativeWind upgrade gotcha, CLAUDE.md). "Not yet today" is a plain outlined
+// circle (dashed ones read as loading spinners). `placeholderOpacity` is how
+// visible the grey empty-slot dot is: the training row uses a much fainter
+// one, so a week that's on track for a 3-a-week goal doesn't look like a row
+// of misses.
+function Dot({
+  logged,
+  pendingToday,
+  placeholderOpacity = 1,
+}: {
+  logged: boolean;
+  pendingToday: boolean;
+  placeholderOpacity?: number;
+}) {
   return (
     <View className="h-5 w-5">
       <View
         className="absolute inset-0 rounded-full bg-borderLight dark:bg-borderDark"
-        style={{ opacity: logged || pendingToday ? 0 : 1 }}
+        style={{ opacity: !logged && !pendingToday ? placeholderOpacity : 0 }}
       />
       <View
-        className="absolute inset-0 rounded-full border-2 border-dashed border-primary dark:border-primaryDark"
-        style={{ opacity: pendingToday ? 1 : 0 }}
+        className="absolute inset-0 rounded-full border-2 border-primary dark:border-primaryDark"
+        style={{ opacity: pendingToday && !logged ? 1 : 0 }}
       />
       <View className="absolute inset-0 rounded-full bg-primary dark:bg-primaryDark" style={{ opacity: logged ? 1 : 0 }} />
     </View>
@@ -47,9 +53,8 @@ export interface WeekCardProps {
 
 // "This week" on Home: one Mon–Sun grid with a row per habit (☀️ morning,
 // 🌙 evening, 🏋️ training when it's on). It replaced two separate weekly
-// cards that both showed a weekday row. Check-ins count "N of 14"; training
-// is a weekly goal, not a streak: a rest day never "breaks" anything, and
-// today's training slot is never drawn as pending.
+// cards that both showed a weekday row. The header is just the title and
+// "N of 14 check-ins"; the training goal (x / 3) lives on Home's Training row.
 export function WeekCard({ showTraining }: WeekCardProps) {
   const { t, locale } = useTranslation();
   const labels = WEEKDAY_LABELS_BY_LOCALE[locale];
@@ -58,45 +63,8 @@ export function WeekCard({ showTraining }: WeekCardProps) {
   const { checkins } = useCheckinHistory(30);
   const week = useMemo(() => buildCheckinWeek(checkins, today), [checkins, today]);
 
-  // ~12 weeks so weeks-in-a-row can be counted.
-  const { logs: exerciseLogs } = useExerciseLogHistory(84);
-  const { profile } = useProfile();
-  const updateProfile = useUpdateProfile();
-  const weeklyGoal = profile?.weekly_training_goal ?? 3;
-  const training = useMemo(
-    () => weeklyTrainingProgress(exerciseLogs, weeklyGoal, today),
-    [exerciseLogs, weeklyGoal, today],
-  );
+  const { progress: training } = useWeeklyTraining();
   const trainedDays = useMemo(() => new Set(training.trainedDays), [training.trainedDays]);
-  const [isGoalSheetOpen, setIsGoalSheetOpen] = useState(false);
-
-  // One success buzz the first time the goal is reached in a given week.
-  useEffect(() => {
-    if (!showTraining || !training.goalMet) return;
-    const { celebratedWeeks, markCelebrated } = useTrainingStore.getState();
-    if (celebratedWeeks.includes(training.weekStart)) return;
-    markCelebrated(training.weekStart);
-    haptics.success();
-  }, [showTraining, training.goalMet, training.weekStart]);
-
-  const remaining = Math.max(training.goal - training.count, 0);
-  const trainingFooter =
-    training.weeksInARow >= 2
-      ? t('training.weeksInARow', { count: training.weeksInARow })
-      : training.goalMet
-        ? t('training.goalReached')
-        : t('training.remaining', { count: remaining });
-
-  const goalActions: ActionSheetAction[] = GOAL_OPTIONS.map((goal) => ({
-    label: t('training.goalOption', { count: goal }),
-    onPress: async () => {
-      setIsGoalSheetOpen(false);
-      if (goal === training.goal) return;
-      haptics.tick();
-      const { error } = await updateProfile.mutateAsync({ weekly_training_goal: goal });
-      if (error) toast.error(error);
-    },
-  }));
 
   return (
     <View className="gap-4 rounded-3xl bg-surface p-5 dark:bg-surfaceDark">
@@ -140,33 +108,11 @@ export function WeekCard({ showTraining }: WeekCardProps) {
               />
               <Dot logged={day.morning} pendingToday={day.isToday && !day.morning} />
               <Dot logged={day.evening} pendingToday={day.isToday && !day.evening} />
-              {showTraining && <Dot logged={trainedDays.has(day.date)} pendingToday={false} />}
+              {showTraining && <Dot logged={trainedDays.has(day.date)} pendingToday={day.isToday} placeholderOpacity={TRAINING_PLACEHOLDER_OPACITY} />}
             </View>
           </View>
         ))}
       </View>
-
-      {showTraining && (
-        <View className="flex-row items-center justify-between gap-3">
-          <Text className="flex-shrink text-sm font-medium text-strongGray dark:text-white">{trainingFooter}</Text>
-          <Pressable
-            onPress={() => setIsGoalSheetOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('training.changeGoal')}
-            hitSlop={8}
-            className="flex-row items-baseline gap-1 rounded-full bg-primaryMuted px-3 py-1 active:opacity-70 dark:bg-primaryMutedDark"
-          >
-            <Text className="text-base font-bold text-black dark:text-white">
-              {training.count} / {training.goal}
-            </Text>
-            <Text className="text-xs text-strongGray dark:text-gray">{t('training.thisWeek')}</Text>
-          </Pressable>
-        </View>
-      )}
-
-      {showTraining && (
-        <ActionSheet visible={isGoalSheetOpen} actions={goalActions} onCancel={() => setIsGoalSheetOpen(false)} />
-      )}
     </View>
   );
 }

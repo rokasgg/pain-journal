@@ -1,14 +1,17 @@
 import { Stack, useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { PremiumBadge } from '@/components/premium/PremiumBadge';
+import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
 import { SettingsRow } from '@/components/settings/SettingsRow';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 import { useExercises } from '@/hooks/useExercises';
 import { usePremium } from '@/hooks/usePremium';
 import { paywallHref } from '@/hooks/usePremiumAction';
 import { usePresets } from '@/hooks/useRoutines';
+import { useWeeklyTraining } from '@/hooks/useWeeklyTraining';
 import { formatCount } from '@/lib/i18n/plural';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { headerRightWithoutGlass } from '@/lib/navigation/headerItems';
@@ -23,6 +26,15 @@ export default function MyExercisesScreen() {
   const { isPremium } = usePremium();
   const { exercises, isLoading: exercisesLoading } = useExercises();
   const { presets, isLoading: presetsLoading } = usePresets();
+  const { goal, setGoal } = useWeeklyTraining();
+  const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+  const goalActions: ActionSheetAction[] = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+    label: t('training.goalOption', { count: n }),
+    onPress: () => {
+      setGoalSheetOpen(false);
+      void setGoal(n);
+    },
+  }));
   const libraryIds = new Set(exercises.map((exercise) => exercise.id));
 
   if (exercisesLoading || presetsLoading) {
@@ -51,6 +63,15 @@ export default function MyExercisesScreen() {
         className="flex-1 bg-background dark:bg-backgroundDark"
         contentContainerClassName="gap-8 px-5 pb-12 pt-4"
       >
+        <SettingsSection>
+          <SettingsRow
+            icon="flag-outline"
+            title={t('training.changeGoal')}
+            value={t('training.goalOption', { count: goal })}
+            onPress={() => setGoalSheetOpen(true)}
+          />
+        </SettingsSection>
+
         <SettingsSection title={t('training.exercisesSection')} footer={t('training.exercisesFooter')}>
           {[
             ...exercises.map((exercise) => (
@@ -110,6 +131,7 @@ export default function MyExercisesScreen() {
           <Text className="text-nav text-white">{t('training.logTraining')}</Text>
         </Pressable>
       </ScrollView>
+      <ActionSheet visible={goalSheetOpen} actions={goalActions} onCancel={() => setGoalSheetOpen(false)} />
     </>
   );
 }
