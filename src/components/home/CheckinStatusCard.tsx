@@ -186,23 +186,16 @@ export function CheckinStatusCard() {
   const nowAction = getNowAction({ hour, morningDone, eveningDone });
   const morningOptional = !morningDone && isMorningOptionalToday({ hour, loggedDays: journey.loggedDays });
 
-  const unlockAt = new Date(now);
-  unlockAt.setHours(EVENING_UNLOCK_HOUR, 0, 0, 0);
-  const minutesLeft = Math.max(Math.ceil((unlockAt.getTime() - now.getTime()) / 60_000), 0);
-  const countdown =
-    minutesLeft >= 60
-      ? t('home.opensInHours', { h: Math.floor(minutesLeft / 60), m: minutesLeft % 60 })
-      : t('home.opensInMinutes', { m: minutesLeft });
-
   const doneBadge = (
     <View className="h-8 w-8 items-center justify-center rounded-full bg-primary dark:bg-primaryDark">
       <Ionicons name="checkmark" size={22} color={colors.white} />
     </View>
   );
-  const countdownChip = (
-    <View className="rounded-full bg-borderLight px-3.5 py-2 dark:bg-borderDark">
-      <Text className="text-sm font-semibold text-strongGray dark:text-white">{countdown}</Text>
-    </View>
+  // Plain muted text, not a pill (a grey pill reads as a disabled button) and
+  // not a live countdown (pressure for no gain). Short enough that the title
+  // stays on one line.
+  const unlockLabel = (
+    <Text className="text-sm text-gray">{t('home.fromTime', { time: hourToTime(EVENING_UNLOCK_HOUR) })}</Text>
   );
 
   const morningState: RowState = morningDone ? 'done' : 'ready';
@@ -214,22 +207,16 @@ export function CheckinStatusCard() {
         kind="morning"
         state={morningState}
         subtitle={
-          morningDone ? t('home.done') : morningOptional ? t('home.morningOptionalToday') : t('home.readyForCheckin')
+          morningDone ? t('home.done') : morningOptional ? t('home.morningOptionalToday') : t('home.takesAbout')
         }
         accessory={morningDone ? doneBadge : <StartButton glowing={nowAction === 'morning'} />}
       />
       <CheckinRow
         kind="evening"
         state={eveningState}
-        subtitle={
-          eveningDone
-            ? t('home.done')
-            : eveningUnlocked
-              ? t('home.readyForCheckin')
-              : t('home.opensAt', { time: hourToTime(EVENING_UNLOCK_HOUR) })
-        }
+        subtitle={eveningDone ? t('home.done') : t('home.takesAbout')}
         accessory={
-          eveningDone ? doneBadge : eveningUnlocked ? <StartButton glowing={nowAction === 'evening'} /> : countdownChip
+          eveningDone ? doneBadge : eveningUnlocked ? <StartButton glowing={nowAction === 'evening'} /> : unlockLabel
         }
         isLast
       />
