@@ -12,6 +12,7 @@
     "@react-native-community/slider": "5.2.0",
     "@react-native-healthkit/core": "16.2.0",
     "@react-native-picker/picker": "2.11.4",
+    "@sentry/react-native": "~7.11.0",
     "@shopify/react-native-skia": "2.6.2",
     "@supabase/supabase-js": "^2.109.0",
     "@tanstack/react-query": "^5.101.4",

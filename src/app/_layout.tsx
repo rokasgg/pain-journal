@@ -22,7 +22,10 @@ import { useSession } from '@/hooks/useSession';
 import { useSyncReminderNotifications } from '@/hooks/useSyncReminderNotifications';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { queryClient } from '@/lib/queryClient';
+import { initSentry, setSentryUser, wrapWithSentry } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
+
+initSentry();
 
 SplashScreen.preventAutoHideAsync().catch(() => { });
 
@@ -62,6 +65,11 @@ function RootLayoutNav() {
   useEffect(() => {
     SplashScreen.hideAsync();
   }, []);
+
+  const userId = session?.user.id ?? null;
+  useEffect(() => {
+    setSentryUser(userId);
+  }, [userId]);
 
   useEffect(() => {
     const timeout = setTimeout(() => setMinTimeElapsed(true), MIN_SPLASH_MS);
@@ -450,7 +458,7 @@ function RootLayoutNav() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     // Required for any react-native-gesture-handler gesture (e.g. the
     // PainTrendChart scrubber) — expo-router doesn't mount one itself.
@@ -463,3 +471,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default wrapWithSentry(RootLayout);

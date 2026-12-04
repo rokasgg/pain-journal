@@ -9,14 +9,20 @@
       "developmentClient": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://your-dev-project.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "your-dev-anon-key"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "your-dev-anon-key",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://72824d44f67b02649e8faa9b691a7e72@o4512543288852480.ingest.de.sentry.io/4512543325225040",
+        "SENTRY_ORG": "rokas-gegzna",
+        "SENTRY_PROJECT": "pain-journal"
       }
     },
     "preview": {
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://your-staging-project.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "your-staging-anon-key"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "your-staging-anon-key",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://72824d44f67b02649e8faa9b691a7e72@o4512543288852480.ingest.de.sentry.io/4512543325225040",
+        "SENTRY_ORG": "rokas-gegzna",
+        "SENTRY_PROJECT": "pain-journal"
       }
     },
     "production": {
@@ -24,7 +30,10 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://lqdmttrkjdjgsuejooii.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_rCYfulaorI3kyuO9Izn_lg_jDAEymCw"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_rCYfulaorI3kyuO9Izn_lg_jDAEymCw",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://72824d44f67b02649e8faa9b691a7e72@o4512543288852480.ingest.de.sentry.io/4512543325225040",
+        "SENTRY_ORG": "rokas-gegzna",
+        "SENTRY_PROJECT": "pain-journal"
       }
     }
   },

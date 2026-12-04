@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useTranslation } from '@/lib/i18n/useTranslation';
+import { captureError } from '@/lib/sentry';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -41,6 +42,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, errorInfo: { componentStack: string }) {
     console.error('ErrorBoundary caught an error:', error, errorInfo.componentStack);
+    captureError(error);
   }
 
   reset = () => {

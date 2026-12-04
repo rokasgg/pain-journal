@@ -820,6 +820,13 @@ src/
 - **Privacy:** Health-derived data reaches Anthropic only when AI insights are on; the AI subtitle says sleep and activity from Apple Health are included. The App Store privacy label and the privacy policy must list Health & Fitness data.
 - Test in the iOS Simulator by adding sleep, steps and a workout in its Health app; Strava/Watch source names and overlapping sleep need a real iPhone.
 
+## Error tracking (`src/lib/sentry.ts`, Sentry)
+- **`@sentry/react-native`** (native module, needs a rebuild; its Expo config plugin is in `app.json`). `src/lib/sentry.ts` is the only importer apart from `metro.config.js` (`getSentryExpoConfig`, which emits debug ids for source maps). `initSentry()` runs at module scope in root `_layout.tsx`, and the default export is `wrapWithSentry(RootLayout)`. `ErrorBoundary.componentDidCatch` calls `captureError`.
+- **Off unless `EXPO_PUBLIC_SENTRY_DSN` is set, and always off in `__DEV__`** (`sentryEnabled`), so the app boots without a `.env`. The DSN isn't secret. Add it to each `eas.json` profile's `env` (currently empty strings).
+- **Health data: nothing the user typed may leave the phone.** `sendDefaultPii: false`, no screenshots, view hierarchy, tracing or logs, no replay, console breadcrumbs dropped, other breadcrumbs stripped of message/data (fetch URLs carry Supabase filters), request bodies/headers removed. The only user field is the Supabase user id (`setSentryUser`, root layout), never the email. Keep this when adding options. Sentry must be listed in the privacy policy and App Store privacy label (Diagnostics); pick the EU region when creating the project.
+- **Source maps** upload during EAS builds: set `SENTRY_AUTH_TOKEN` as an EAS secret and `SENTRY_ORG` / `SENTRY_PROJECT` as env vars (or plugin options). Without them, release stack traces are minified.
+- **Not wired yet:** the `{ error }` results from the Supabase hooks are only toasted, not reported. Use `captureError` where an unexpected failure (not a validation or network message) should be tracked.
+
 ## Premium (`src/lib/premium.ts`, `src/hooks/usePremium.ts`, `src/lib/purchases.ts`)
 - **The rule: never paywall the daily habit, charge for the insight.**
   - **Free:** check-ins (incl. late logging), flare-ups and the morning follow-up, the History calendar and day details for the last `FREE_HISTORY_DAYS` (30), the Week/Month charts (all metrics) and stat tiles, the oak, journey, celebration, reminders, Apple Health and **Experiments**.
