@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PillChip } from '@/components/flareup/ChoiceChips';
 import { SectionTitle } from '@/components/ui/SectionTitle';
-import { PAIN_AREA_LABEL_KEYS, TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
+import { areaLabel } from '@/constants/flareUp';
+import { TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
 import { useUpdateFlareUp } from '@/hooks/useFlareUps';
 import { formatShortDayLabel, minutesSince } from '@/lib/dates';
 import { END_WINDOWS, estimatedDurationMinutes, formatElapsed, type EndWindow } from '@/lib/flareFollowUp';
@@ -102,7 +103,7 @@ export function FlareUpFollowUpStep({ flareUp, onDone }: FlareUpFollowUpStepProp
       ? t('flareUp.yesterday')
       : formatShortDayLabel(occurred, locale);
   const label = (keys: Record<string, string>, value: string) => (keys[value] ? t(keys[value]) : value);
-  const areas = (flareUp.pain_areas ?? []).map((value) => label(PAIN_AREA_LABEL_KEYS, value)).join(', ');
+  const areas = (flareUp.pain_areas ?? []).map((value) => areaLabel(value, t)).join(', ');
   // Older rows only have the single likely_cause text.
   const causes = flareUp.triggers?.length
     ? flareUp.triggers.map((value) => label(TRIGGER_LABEL_KEYS, value)).join(', ')

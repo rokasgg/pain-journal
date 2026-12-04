@@ -1,3 +1,5 @@
+import { PAIN_AREA_LABEL_KEYS } from '@/constants/symptoms';
+import type { BodyArea } from '@/lib/exerciseBodyArea';
 import type { FlareUpStatus } from '@/types/database.types';
 
 export const FLARE_UP_STATUS_OPTIONS: {
@@ -18,42 +20,86 @@ export const FLARE_UP_STATUS_OPTIONS: {
     activeClassName: 'bg-amber-600 dark:bg-amber-500',
     activeTextClassName: 'text-white',
   },
-  {
-    value: 'unknown',
-    labelKey: 'flareUp.statusUnknown',
-    activeClassName: 'bg-black dark:bg-white',
-    activeTextClassName: 'text-white dark:text-black',
-  },
 ];
 
-// "Kur skauda?" — plain-language regions, stored verbatim in
-// flare_ups.pain_areas (so these English values stay stable; labels come from
-// the i18n keys below).
-export const FLARE_AREA_OPTIONS = [
-  'Neck',
-  'Shoulders',
-  'Between shoulder blades',
-  'Head',
-  'Upper back',
-  'Lower back',
-  'Left arm',
-  'Right arm',
-  'Hip',
-  'Leg',
-] as const;
+// "Kur skauda?": the grid tiles, ordered by how often neck patients pick
+// them. Values are stable English identifiers stored verbatim in
+// flare_ups.pain_areas / checkins.symptoms.pain_areas. `bodyArea` picks the
+// icon from assets/body; Arm and Head have no art yet, so they use an Ionicon.
+export interface AreaTile {
+  value: string;
+  bodyArea: BodyArea | null;
+  fallbackIcon?: 'hand-left-outline' | 'person-circle-outline';
+}
 
+export const FLARE_AREA_TILES: readonly AreaTile[] = [
+  { value: 'Neck', bodyArea: 'neck' },
+  { value: 'Between shoulder blades', bodyArea: 'shoulder_blades' },
+  { value: 'Trapezius', bodyArea: 'trapezius' },
+  { value: 'Shoulders', bodyArea: 'shoulders' },
+  { value: 'Lower back', bodyArea: 'lower_back' },
+  { value: 'Chest', bodyArea: 'chest' },
+  { value: 'Hip', bodyArea: 'hip' },
+  { value: 'Glutes', bodyArea: 'glutes' },
+  { value: 'Quads', bodyArea: 'quads' },
+  { value: 'Knee', bodyArea: 'knee' },
+  { value: 'Shin', bodyArea: 'shin' },
+  { value: 'Foot', bodyArea: 'foot' },
+  { value: 'Arm', bodyArea: null, fallbackIcon: 'hand-left-outline' },
+  { value: 'Head', bodyArea: null, fallbackIcon: 'person-circle-outline' },
+];
+
+export const FLARE_AREA_OPTIONS: readonly string[] = FLARE_AREA_TILES.map((tile) => tile.value);
+
+// Labels for every value ever saved: the tiles above plus older ones ("Upper
+// back", "Left arm", "Leg"…) so old entries still read properly.
 export const FLARE_AREA_LABEL_KEYS: Record<string, string> = {
   Neck: 'flareUp.areas.neck',
-  Shoulders: 'flareUp.areas.shoulders',
   'Between shoulder blades': 'flareUp.areas.betweenBlades',
-  Head: 'flareUp.areas.head',
-  'Upper back': 'flareUp.areas.upperBack',
+  Trapezius: 'training.bodyAreas.trapezius',
+  Shoulders: 'flareUp.areas.shoulders',
   'Lower back': 'flareUp.areas.lowerBack',
+  Chest: 'training.bodyAreas.chest',
+  Hip: 'flareUp.areas.hip',
+  Glutes: 'training.bodyAreas.glutes',
+  Quads: 'training.bodyAreas.quads',
+  Knee: 'training.bodyAreas.knee',
+  Shin: 'training.bodyAreas.shin',
+  Foot: 'training.bodyAreas.foot',
+  Arm: 'painAreas.arm',
+  Head: 'flareUp.areas.head',
+  // Older values, no longer offered.
+  'Upper back': 'flareUp.areas.upperBack',
   'Left arm': 'flareUp.areas.leftArm',
   'Right arm': 'flareUp.areas.rightArm',
-  Hip: 'flareUp.areas.hip',
   Leg: 'flareUp.areas.leg',
 };
+
+// Left/right is optional on any tile. A side is a prefix on the stored value
+// ("Left Shoulders"); "both" is just the plain value. Values that are already
+// a known label (including the old "Left arm") are never split.
+export type AreaSide = 'left' | 'right';
+
+export function splitAreaSide(value: string): { base: string; side: AreaSide | null } {
+  if (FLARE_AREA_LABEL_KEYS[value] || PAIN_AREA_LABEL_KEYS[value]) return { base: value, side: null };
+  if (value.startsWith('Left ')) return { base: value.slice(5), side: 'left' };
+  if (value.startsWith('Right ')) return { base: value.slice(6), side: 'right' };
+  return { base: value, side: null };
+}
+
+export function withAreaSide(base: string, side: AreaSide | null): string {
+  if (!side) return base;
+  return `${side === 'left' ? 'Left' : 'Right'} ${base}`;
+}
+
+// "Shoulders (left)"; unknown values (typed text) are shown as they are.
+export function areaLabel(value: string, t: (key: string) => string): string {
+  const { base, side } = splitAreaSide(value);
+  const key = FLARE_AREA_LABEL_KEYS[base] ?? PAIN_AREA_LABEL_KEYS[base];
+  const label = key ? t(key) : base;
+  if (!side) return label;
+  return `${label} (${t(side === 'left' ? 'flareUp.sideLeft' : 'flareUp.sideRight').toLowerCase()})`;
+}
 
 // "Kiti simptomai" — optional. The first two are the ones that need a
 // clinician's eye (the form shows a warning banner when either is picked).

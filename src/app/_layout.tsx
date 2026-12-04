@@ -32,6 +32,7 @@ const MIN_SPLASH_MS = 3000;
 // no back button, so they don't get the custom iOS back item. Keep in sync
 // when changing a screen's presentation.
 const MODAL_SHEET_ROUTES = new Set([
+  'flare-up/new',
   'flare-up/edit/[id]',
   'history/[kind]/[id]',
   'history/day/[date]',

@@ -4,7 +4,8 @@ import { useRef, useState } from 'react';
 import { Dimensions, Modal, Pressable, Text, View } from 'react-native';
 
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
-import { PAIN_AREA_LABEL_KEYS, TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
+import { areaLabel } from '@/constants/flareUp';
+import { TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
 import { EXERCISE_TYPE_LABEL_KEYS, STRESS_LEVELS } from '@/lib/checkinChoices';
 import { useDeleteCheckin } from '@/hooks/useCheckins';
 import { formatCheckinDate } from '@/lib/dates';
@@ -92,7 +93,7 @@ export function CheckinDetailView({ checkin, showDate = true, onDeleted }: Check
     ...(checkin.symptoms.custom ?? []),
   ].filter(Boolean) as string[];
 
-  const painAreaLabels = (checkin.symptoms.pain_areas ?? []).map((area) => t(PAIN_AREA_LABEL_KEYS[area] ?? area));
+  const painAreaLabels = (checkin.symptoms.pain_areas ?? []).map((area) => areaLabel(area, t));
 
   return (
     <View className="gap-4">

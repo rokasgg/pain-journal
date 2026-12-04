@@ -169,7 +169,7 @@ export function ScaleSliderCard({ preset, title, info, value, onChange, previous
     <View className="gap-2">
       <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <View className="flex-shrink flex-row items-baseline gap-2">
-          <Text className="flex-shrink text-heading text-ink dark:text-white">{title}</Text>
+          <Text className="flex-shrink text-section text-ink dark:text-white">{title}</Text>
           {info && <InfoButton title={title} message={info} />}
         </View>
         <View className="ml-auto items-end">

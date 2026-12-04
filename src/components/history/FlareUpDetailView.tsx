@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns';
 import { Text, View } from 'react-native';
 
 import { FlareUpMarker } from '@/components/history/FlareUpMarker';
-import { FLARE_AREA_LABEL_KEYS, FLARE_SYMPTOM_LABEL_KEYS } from '@/constants/flareUp';
+import { areaLabel, FLARE_SYMPTOM_LABEL_KEYS } from '@/constants/flareUp';
 import { TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
 import { formatCheckinDate, toLocalDate } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
@@ -18,7 +18,7 @@ export function FlareUpDetailView({ flareUp, showDate = true }: FlareUpDetailVie
   // Older rows (before supabase_flare_up_details_migration.sql) have no
   // arrays and only the single likely_cause text.
   const label = (keys: Record<string, string>, value: string) => (keys[value] ? t(keys[value]) : value);
-  const areas = (flareUp.pain_areas ?? []).map((v) => label(FLARE_AREA_LABEL_KEYS, v));
+  const areas = (flareUp.pain_areas ?? []).map((v) => areaLabel(v, t));
   const symptoms = (flareUp.symptoms ?? []).map((v) => label(FLARE_SYMPTOM_LABEL_KEYS, v));
   const triggers = flareUp.triggers?.length
     ? flareUp.triggers.map((v) => label(TRIGGER_LABEL_KEYS, v))

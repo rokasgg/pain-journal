@@ -50,9 +50,10 @@ export default function EditFlareUpModal() {
         symptoms: flareUp.symptoms ?? [],
         // Old rows only have the single likely_cause text.
         triggers: flareUp.triggers?.length ? flareUp.triggers : flareUp.likely_cause ? [flareUp.likely_cause] : [],
-        status: flareUp.status,
+        // "Don't know" is no longer offered; both it and ongoing mean "ask again".
+        status: flareUp.status === 'unknown' ? 'ongoing' : flareUp.status,
       }}
-      submitLabel={t('flareUp.saveChanges')}
+      submitLabel={t('flareUp.save')}
       onSubmit={handleSubmit}
       onSaved={handleSaved}
     />

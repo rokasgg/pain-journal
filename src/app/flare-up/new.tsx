@@ -26,6 +26,6 @@ export default function NewFlareUpModal() {
   };
 
   return (
-    <FlareUpForm submitLabel={t('flareUp.logFlareUp')} onSubmit={handleSubmit} onSaved={handleSaved} />
+    <FlareUpForm submitLabel={t('flareUp.save')} onSubmit={handleSubmit} onSaved={handleSaved} />
   );
 }

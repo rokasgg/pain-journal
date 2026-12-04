@@ -1,6 +1,6 @@
 import { addDays, differenceInCalendarDays, format, parseISO, subDays } from 'date-fns';
 
-import { FLARE_AREA_LABEL_KEYS, FLARE_SYMPTOM_LABEL_KEYS } from '@/constants/flareUp';
+import { areaLabel, FLARE_SYMPTOM_LABEL_KEYS } from '@/constants/flareUp';
 import { TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
 import { DATE_FNS_LOCALES, formatDayLabel, formatOneDecimal, formatShortDayLabel, toLocalDate } from '@/lib/dates';
 import {
@@ -314,7 +314,7 @@ export function buildVisitReportHtml({
     .map((f) => {
       const when = `${dayLabel(toLocalDate(f.occurred_at))}, ${format(parseISO(f.occurred_at), 'HH:mm', dfLocale)}`;
       const details = [
-        (f.pain_areas ?? []).map((v) => label(FLARE_AREA_LABEL_KEYS, v)).join(', '),
+        (f.pain_areas ?? []).map((v) => areaLabel(v, t)).join(', '),
         (f.symptoms ?? []).map((v) => label(FLARE_SYMPTOM_LABEL_KEYS, v)).join(', '),
         flareTriggers(f)
           .map((v) => label(TRIGGER_LABEL_KEYS, v))

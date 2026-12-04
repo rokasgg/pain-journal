@@ -13,15 +13,16 @@ export interface SectionTitleProps {
   right?: ReactNode;
 }
 
-// The bold question/section heading of the check-in steps, sized like the
-// flare-up form's own headings (14px bold, 14px "optional") (design: assets/possible-app-design/check in - evening).
+// THE section/question title of the app (check-ins, flare-up, training):
+// `text-section` (15 semibold) with a `text-label` "optional". Don't hand-roll
+// another one; sizes live in tailwind.config.js (fontSize).
 export function SectionTitle({ title, optional, info, right }: SectionTitleProps) {
   const { t } = useTranslation();
   return (
     <View className="flex-row items-baseline justify-between">
       <View className="flex-row items-baseline gap-2">
-        <Text className="text-sm font-bold text-ink dark:text-white">{title}</Text>
-        {optional && <Text className="text-sm text-inkSecondary dark:text-gray">{t('flareUp.optional')}</Text>}
+        <Text className="text-section text-ink dark:text-white">{title}</Text>
+        {optional && <Text className="text-label text-inkSecondary dark:text-gray">{t('flareUp.optional')}</Text>}
         {info && <InfoButton title={title} message={info} />}
       </View>
       {right}

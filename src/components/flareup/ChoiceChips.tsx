@@ -27,13 +27,15 @@ export interface PillChipProps {
   // Selected multi-select chips show a ✓; single-select time chips don't.
   showCheck?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
+  // Equal-width chip for a one-line row of short options (e.g. time presets).
+  compact?: boolean;
 }
 
 // One pill. Colours come from `style`, never className swaps: a chip that
 // gains `bg-accent` (a CSS variable) on select would be "upgraded" by
 // NativeWind and remounted (see the Visual Design System gotcha). The
 // light/dark pairs use useColorScheme for the same reason.
-export function PillChip({ label, selected, onPress, showCheck = false, icon }: PillChipProps) {
+export function PillChip({ label, selected, onPress, showCheck = false, icon, compact = false }: PillChipProps) {
   const isDark = useColorScheme() === 'dark';
   const selectedFill = isDark ? colors.primaryDark : colors.accent;
   const idleFill = isDark ? colors.surfaceDark : '#FFFFFF';
@@ -48,7 +50,11 @@ export function PillChip({ label, selected, onPress, showCheck = false, icon }: 
       accessibilityState={{ selected }}
       // max-w-full + a shrinkable label: a long label (e.g. a preset title)
       // wraps inside the chip instead of pushing it past the screen edge.
-      className="max-w-full flex-row items-center gap-1.5 rounded-full border px-4 py-2.5"
+      className={
+        compact
+          ? 'flex-1 flex-row items-center justify-center gap-1.5 rounded-full border px-2 py-2.5'
+          : 'max-w-full flex-row items-center gap-1.5 rounded-full border px-4 py-2.5'
+      }
       style={{
         backgroundColor: selected ? selectedFill : idleFill,
         borderColor: selected ? selectedFill : idleBorder,
@@ -56,7 +62,7 @@ export function PillChip({ label, selected, onPress, showCheck = false, icon }: 
     >
       {showCheck && selected && <Ionicons name="checkmark" size={16} color={colors.white} />}
       {icon && <Ionicons name={icon} size={16} color={selected ? colors.white : selectedFill} />}
-      <Text className="shrink text-label font-semibold" style={{ color: textColor }}>
+      <Text className="shrink text-label font-semibold" style={{ color: textColor }} numberOfLines={compact ? 1 : undefined}>
         {label}
       </Text>
     </Pressable>

@@ -1,10 +1,11 @@
 import { Text, View } from 'react-native';
 
+import { PainAreaGrid } from '@/components/checkin/PainAreaGrid';
 import { SettingsTextArea } from '@/components/settings/SettingsTextArea';
 import { ChoiceChips } from '@/components/flareup/ChoiceChips';
 import { SectionTitle } from '@/components/ui/SectionTitle';
-import { FLARE_AREA_LABEL_KEYS, FLARE_AREA_OPTIONS, FLARE_TRIGGER_ORDER } from '@/constants/flareUp';
-import { PAIN_AREA_LABEL_KEYS, SYMPTOM_OPTIONS, TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
+import { FLARE_TRIGGER_ORDER } from '@/constants/flareUp';
+import { SYMPTOM_OPTIONS, TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import type { CheckinSymptoms } from '@/types/database.types';
 
@@ -66,16 +67,7 @@ export function CheckinSymptomsSection({
     onSymptomsChange({ ...symptoms, ...flags, custom: rest.filter((value) => !KNOWN_SYMPTOMS.has(value)) });
   };
 
-  // The shared area list, plus any older value already saved on this entry
-  // (e.g. "Mid back") so editing it still shows a proper chip.
   const selectedAreas = symptoms.pain_areas ?? [];
-  const knownAreas = new Set<string>(FLARE_AREA_OPTIONS);
-  const areaOptions = [
-    ...FLARE_AREA_OPTIONS.map((value) => ({ value: value as string, label: t(FLARE_AREA_LABEL_KEYS[value]) })),
-    ...selectedAreas
-      .filter((value) => !knownAreas.has(value) && PAIN_AREA_LABEL_KEYS[value])
-      .map((value) => ({ value, label: t(PAIN_AREA_LABEL_KEYS[value]) })),
-  ];
 
   // Same chips as the flare-up form's "Kas galėjo išprovokuoti?"; custom
   // triggers are typed text and show as their own chips.
@@ -98,8 +90,7 @@ export function CheckinSymptomsSection({
       {showAreas && (
         <View className="gap-3">
           <SectionTitle title={t('checkin.whereDoYouFeelIt')} info={t('checkin.painAreasInfo')} />
-          <ChoiceChips
-            options={areaOptions}
+          <PainAreaGrid
             value={selectedAreas}
             onChange={(next) => onSymptomsChange({ ...symptoms, pain_areas: next })}
           />

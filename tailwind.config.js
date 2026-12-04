@@ -49,6 +49,7 @@ module.exports = {
         display: ['34px', { lineHeight: '40px', fontWeight: '700' }], // big numbers (Insights)
         title: ['24px', { lineHeight: '30px', fontWeight: '700' }], // screen titles: "Kaip jaučiatės?"
         nav: ['17px', { lineHeight: '22px', fontWeight: '600' }], // header title, primary button
+        section: ['15px', { lineHeight: '20px', fontWeight: '600' }], // section / question titles above a control (SectionTitle, slider titles)
         heading: ['16px', { lineHeight: '22px', fontWeight: '600' }], // section titles: "Kur skauda?"
         value: ['18px', { lineHeight: '22px', fontWeight: '600' }], // slider value "5 · noticeable"
         body: ['16px', { lineHeight: '22px' }], // text, inputs, list rows
