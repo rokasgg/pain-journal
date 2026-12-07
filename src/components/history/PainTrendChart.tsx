@@ -80,6 +80,8 @@ const READOUT_FADE_MS = 120;
 const SCRUB_LONG_PRESS_MS = 150;
 const MAX_X_LABELS: Record<TrendRange, number> = { week: 7, month: 5, all: 5 };
 const X_LABEL_WIDTH = 48;
+// Inactive metric label: dimmed ink via opacity, so the className never changes with selection.
+const INACTIVE_LABEL_OPACITY = 0.6;
 const LABEL_FORMATS: Record<TrendGranularity, string> = { day: 'MMM d', week: 'MMM d', month: 'MMM' };
 
 // Evenly spaced indices across `count` points, always including first and last.
@@ -105,7 +107,7 @@ function FadingDots({ points, showAll, color, ringColor }: FadingDotsProps) {
   const opacity = useSharedValue(0);
 
   useEffect(() => {
-    opacity.value = withDelay(PATH_ANIMATION.duration - 100, withTiming(1, { duration: 200 }));
+    opacity.set(withDelay(PATH_ANIMATION.duration - 100, withTiming(1, { duration: 200 })));
   }, [opacity]);
 
   const visible = points.filter((point) => point.y != null);
@@ -274,10 +276,17 @@ export function PainTrendChart({ checkins, range, className }: PainTrendChartPro
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
-              className={`flex-1 items-center rounded-md py-1 ${isActive ? 'bg-surface dark:bg-surfaceDark' : ''}`}
+              className="flex-1 items-center rounded-md py-1"
             >
+              {/* Always-present pill shown via opacity: swapping classes on a mounted element remounts it. */}
+              <View
+                pointerEvents="none"
+                className="absolute inset-0 rounded-md bg-surface dark:bg-surfaceDark"
+                style={{ opacity: isActive ? 1 : 0 }}
+              />
               <Text
-                className={`text-xs font-medium ${isActive ? 'text-black dark:text-white' : 'text-gray-500 dark:text-gray'}`}
+                className="text-xs font-medium text-black dark:text-white"
+                style={{ opacity: isActive ? 1 : INACTIVE_LABEL_OPACITY }}
               >
                 {t(METRIC_CONFIG[option].chip)}
               </Text>

@@ -51,10 +51,15 @@ export default function EditCheckinModal() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
-  const { checkins } = useCheckinHistory(90);
+  const { checkins, isLoading } = useCheckinHistory(90);
   const upsertCheckin = useUpsertCheckin();
 
   const checkin = checkins.find((c) => c.id === id);
+
+  // Blank while history loads: an empty cache isn't "entry not found".
+  if (!checkin && isLoading) {
+    return <View className="flex-1 bg-background dark:bg-backgroundDark" />;
+  }
 
   if (!checkin) {
     return (

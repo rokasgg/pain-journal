@@ -6,8 +6,11 @@ import { useHealthStore } from '@/store/useHealthStore';
 
 // A day's steps and workouts from Apple Health, for the evening check-in.
 // null when Health isn't connected or unavailable.
-export function useHealthActivity(date: string): HealthActivity | null {
-  const enabled = useHealthStore((s) => s.enabled);
+// `wanted` is false for check-ins that never show it (morning, edits), so the
+// native read is skipped.
+export function useHealthActivity(date: string, wanted = true): HealthActivity | null {
+  const connected = useHealthStore((s) => s.enabled);
+  const enabled = connected && wanted;
   const { data } = useQuery({
     queryKey: ['health', 'activity', date],
     queryFn: () => readDayActivity(parseISO(date), new Date()),

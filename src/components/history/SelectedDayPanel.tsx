@@ -10,6 +10,7 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { getSlotStatus, lateLogDeadline, type SlotStatus } from '@/lib/lateLogging';
 import { colors } from '@/lib/theme';
 import { hourToTime } from '@/lib/time';
+import { useTodayStore } from '@/store/useTodayStore';
 import type { Checkin, CheckinType, FlareUp } from '@/types/database.types';
 
 // Same amber sun / indigo moon tiles as Home's CheckinStatusCard.
@@ -132,7 +133,9 @@ export interface SelectedDayPanelProps {
 // src/lib/lateLogging.ts), the day's flare-ups and notes.
 export function SelectedDayPanel({ date, today, checkins, flareUps }: SelectedDayPanelProps) {
   const { t, locale } = useTranslation();
-  const hour = new Date().getHours();
+  // `clock` changes on resume and at the evening unlock; a bare `new Date()` would be cached by the compiler.
+  const clock = useTodayStore((s) => s.clock);
+  const hour = new Date(clock).getHours();
   const avg = dayAveragePain(checkins);
   const notes = (['morning', 'evening'] as const)
     .map((type) => ({ type, text: checkins.find((c) => c.type === type)?.notes?.trim() }))

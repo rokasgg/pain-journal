@@ -16,7 +16,7 @@ import { useAvailableWraps } from '@/hooks/useMonthlyWrap';
 import { paywallHref, usePremiumAction } from '@/hooks/usePremiumAction';
 import { PremiumBadge } from '@/components/premium/PremiumBadge';
 import { useFlareUps } from '@/hooks/useFlareUps';
-import { capitalize, currentDateFnsLocale, toLocalDate } from '@/lib/dates';
+import { capitalize, DATE_FNS_LOCALES, toLocalDate } from '@/lib/dates';
 import { firstCheckinDate } from '@/lib/historyCalendar';
 import { buildCalendarMarkers } from '@/lib/historyEntries';
 import { useTranslation } from '@/lib/i18n/useTranslation';
@@ -35,9 +35,11 @@ import { haptics } from '@/utils/haptics';
 import { useToday } from '@/store/useTodayStore';
 
 const CALENDAR_LOOKBACK_DAYS = 365;
+// Inactive range label: dimmed ink via opacity, so the className never changes with selection.
+const INACTIVE_LABEL_OPACITY = 0.6;
 
 export default function HistoryScreen() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const view = useHistoryViewStore((s) => s.view);
   const setView = useHistoryViewStore((s) => s.setView);
   const [range, setRange] = useState<TrendRange>('week');
@@ -151,12 +153,19 @@ export default function HistoryScreen() {
                       if (!isActive) haptics.tick();
                       setRange(option.key);
                     }}
-                    className={`flex-1 flex-row items-center justify-center gap-1 rounded-xl py-2 ${isActive ? 'bg-surface dark:bg-surfaceDark' : ''
-                      }`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    className="flex-1 flex-row items-center justify-center gap-1 rounded-xl py-2"
                   >
+                    {/* Always-present pill shown via opacity: swapping classes on a mounted element remounts it. */}
+                    <View
+                      pointerEvents="none"
+                      className="absolute inset-0 rounded-xl bg-surface dark:bg-surfaceDark"
+                      style={{ opacity: isActive ? 1 : 0 }}
+                    />
                     <Text
-                      className={`text-sm font-medium ${isActive ? 'text-black dark:text-white' : 'text-gray-500 dark:text-gray'
-                        }`}
+                      className="text-sm font-medium text-black dark:text-white"
+                      style={{ opacity: isActive ? 1 : INACTIVE_LABEL_OPACITY }}
                     >
                       {option.label}
                     </Text>
@@ -197,7 +206,7 @@ export default function HistoryScreen() {
                         >
                           <Ionicons name={isPremium ? 'sparkles' : 'lock-closed'} size={14} color={colors.primary} />
                           <Text className="text-sm font-medium text-black dark:text-white">
-                            {capitalize(format(parseISO(`${month}-01`), 'LLL yyyy', { locale: currentDateFnsLocale() }))}
+                            {capitalize(format(parseISO(`${month}-01`), 'LLL yyyy', { locale: DATE_FNS_LOCALES[locale] }))}
                           </Text>
                         </Pressable>
                       </Link>

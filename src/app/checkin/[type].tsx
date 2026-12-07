@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { parseISO } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { CheckinForm, type CheckinFormData } from '@/components/checkin/CheckinForm';
@@ -15,6 +16,8 @@ import { canLogLate } from '@/lib/lateLogging';
 import { colors } from '@/lib/theme';
 import { useToday } from '@/store/useTodayStore';
 
+const PRE_STEP_GRACE_MS = 1500;
+
 // `?date=yyyy-MM-dd` (from the History calendar's "Log it later") logs a
 // missed check-in for yesterday or the day before (src/lib/lateLogging.ts):
 // same form, saved with its real date plus logged_late / logged_at. Without
@@ -27,14 +30,25 @@ export default function CheckinModal() {
   const upsertCheckin = useUpsertCheckin();
   const celebration = useCheckinCelebration();
   const { eveningUnlocked } = useTodayStatus();
-  const flareUpFollowUpCandidate = useFlareUpFollowUpCandidate();
+  const { candidate: flareUpFollowUpCandidate, isLoading: flareUpLoading } = useFlareUpFollowUpCandidate();
   // Logging exercises is free; the step shows whenever training is on.
-  const { trainingEnabled } = useJourney();
+  const { trainingEnabled, isLoading: journeyLoading } = useJourney();
   const today = useToday();
   const lateDate = date && date !== today ? date : null;
   const checkinDate = lateDate ?? today;
   const { checkins: existingForDate } = useCheckinsForDate(lateDate ?? '');
   const alreadyLogged = !!lateDate && existingForDate.some((c) => c.type === type);
+
+  // The pre-steps (flare-up follow-up, training) depend on data that may still
+  // be loading. Hold a blank background instead of showing step 1 and then
+  // swapping it, but never for long: the daily habit must not wait on a slow
+  // network, so after the grace period the form shows regardless.
+  const [gaveUpWaiting, setGaveUpWaiting] = useState(false);
+  useEffect(() => {
+    const timeout = setTimeout(() => setGaveUpWaiting(true), PRE_STEP_GRACE_MS);
+    return () => clearTimeout(timeout);
+  }, []);
+  const waitingForPreSteps = !lateDate && !gaveUpWaiting && (isMorning ? flareUpLoading : journeyLoading);
 
   const handleSubmit = async (data: CheckinFormData) => {
     celebration.capture();
@@ -84,6 +98,10 @@ export default function CheckinModal() {
         </Text>
       </View>
     );
+  }
+
+  if (waitingForPreSteps) {
+    return <View className="flex-1 bg-background dark:bg-backgroundDark" />;
   }
 
   return (

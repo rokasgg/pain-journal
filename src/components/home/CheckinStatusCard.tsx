@@ -24,6 +24,7 @@ import { EVENING_UNLOCK_HOUR, getNowAction, isMorningOptionalToday, type Checkin
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { hourToTime } from '@/lib/time';
+import { useTodayStore } from '@/store/useTodayStore';
 
 const LOCKED_OPACITY = 0.65; // 0.6 put the title just under 4.5:1 on white
 
@@ -61,16 +62,6 @@ const ROW_META: Record<
     href: '/training/exercises' as Href,
   },
 };
-
-// Re-renders once a minute so the "in 3 h 51 min" countdown stays current.
-function useMinuteTick() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
-  return now;
-}
 
 const SHIMMER_WIDTH = 28;
 const SHIMMER_SWEEP_MS = 900;
@@ -171,8 +162,10 @@ function CheckinRow({ kind, state, subtitle, accessory, isLast }: CheckinRowProp
         <Ionicons name={meta.icon} size={22} color={iconColor} />
       </View>
       <View
-        className={`flex-1 flex-row items-center gap-3 py-4 pr-4 ${isLast ? '' : 'border-b border-borderLight dark:border-borderDark'
-          }`}
+        // Classes stay fixed; the divider is switched through `style` so the
+        // row isn't remounted when the training row appears (isLast flips).
+        className="flex-1 flex-row items-center gap-3 border-b border-borderLight py-4 pr-4 dark:border-borderDark"
+        style={{ borderBottomWidth: isLast ? 0 : 1 }}
       >
         <View className="flex-1 justify-center gap-0.5">
           <Text className="text-base font-semibold text-black dark:text-white" style={{ opacity: dim }}>
@@ -207,8 +200,10 @@ export function CheckinStatusCard() {
   const { state: journey, trainingEnabled } = useJourney();
   const { log: trainingLog } = useTodayTrainingLog();
   const { progress: weekly } = useWeeklyTraining({ celebrate: trainingEnabled });
-  const now = useMinuteTick();
-  const hour = now.getHours();
+  // Changes on resume and at the evening unlock (16:00), which is all this
+  // card's hour-based state needs: no per-minute timer.
+  const clock = useTodayStore((s) => s.clock);
+  const hour = new Date(clock).getHours();
 
   const nowAction = getNowAction({ hour, morningDone, eveningDone });
   const morningOptional = !morningDone && isMorningOptionalToday({ hour, loggedDays: journey.loggedDays });

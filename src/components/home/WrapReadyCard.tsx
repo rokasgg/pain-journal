@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useAvailableWraps } from '@/hooks/useMonthlyWrap';
 import { usePremium } from '@/hooks/usePremium';
 import { paywallHref } from '@/hooks/usePremiumAction';
-import { currentDateFnsLocale } from '@/lib/dates';
+import { DATE_FNS_LOCALES } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { recentCompletedMonths } from '@/lib/wrap';
@@ -16,7 +16,7 @@ import { useToday } from '@/store/useTodayStore';
 // Shown only until last month's Wrap has been opened once — after that it's
 // reachable from History's "Monthly Wraps" row, so Home never stays cluttered.
 export function WrapReadyCard() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const availableWraps = useAvailableWraps();
   const seenMonths = useWrapStore((s) => s.seenMonths);
   const markSeen = useWrapStore((s) => s.markSeen);
@@ -28,7 +28,7 @@ export function WrapReadyCard() {
 
   // 'MMMM' is the formatting (genitive) form — reads correctly in Lithuanian
   // ("spalio apžvalga"), unlike the standalone 'LLLL'.
-  const monthLabel = format(parseISO(`${lastMonth}-01`), 'MMMM', { locale: currentDateFnsLocale() });
+  const monthLabel = format(parseISO(`${lastMonth}-01`), 'MMMM', { locale: DATE_FNS_LOCALES[locale] });
 
   return (
     // Free plan: still announced (it's a nice moment), but opens the paywall.

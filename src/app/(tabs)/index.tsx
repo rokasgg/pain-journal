@@ -16,11 +16,12 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { useJourneyStore } from '@/store/useJourneyStore';
 import { useOnboardingCompleteStore } from '@/store/useOnboardingCompleteStore';
-import { useTodayStore } from '@/store/useTodayStore';
+import { useToday, useTodayStore } from '@/store/useTodayStore';
 import { haptics } from '@/utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from 'expo-router';
+import { parseISO } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -80,6 +81,7 @@ export default function HomeScreen() {
 
   const { morningDone, eveningDone } = useTodayStatus();
   const clock = useTodayStore((s) => s.clock);
+  const today = useToday();
   const nowAction = getNowAction({ hour: new Date(clock).getHours(), morningDone, eveningDone });
 
   const closeWelcome = () => {
@@ -93,7 +95,10 @@ export default function HomeScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    // Only what Home is showing: refetching inactive queries too would pull
+    // History's cached year of rows on every pull.
     await queryClient.refetchQueries({
+      type: 'active',
       predicate: (query) =>
         ['profile', 'checkins', 'flareUps', 'physioAssessments'].includes(query.queryKey[0] as string),
     });
@@ -110,7 +115,7 @@ export default function HomeScreen() {
         {/* Date on its own line so it never wraps next to the (wider, oak +
             ring) healing chip, which shares the title's row. */}
         <View>
-          <Text className="text-base text-strongGray dark:text-gray">{formatHeadingDate(new Date(), locale)}</Text>
+          <Text className="text-base text-strongGray dark:text-gray">{formatHeadingDate(parseISO(today), locale)}</Text>
           <View className="flex-row items-center justify-between gap-3">
             <Pressable onLongPress={() => setDebugCheckmarkVisible(true)} delayLongPress={400} className="flex-shrink">
               <Text className="text-4xl font-bold text-black dark:text-white">{t('home.title')}</Text>

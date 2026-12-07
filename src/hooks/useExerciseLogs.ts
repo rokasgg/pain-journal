@@ -1,8 +1,9 @@
-import { subDays } from 'date-fns';
+import { parseISO, subDays } from 'date-fns';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSession } from '@/hooks/useSession';
 import { isToday } from '@/lib/dates';
+import { useToday } from '@/store/useTodayStore';
 import { t } from '@/lib/i18n/useTranslation';
 import { supabase } from '@/lib/supabase';
 import type { CompletedExercise, ExerciseLog, ExerciseLogStatus } from '@/types/database.types';
@@ -11,7 +12,8 @@ import type { CompletedExercise, ExerciseLog, ExerciseLogStatus } from '@/types/
 // flare-up detective, the chat and the visit PDF all read this.
 export function useExerciseLogHistory(days = 7) {
   const { user } = useSession();
-  const since = subDays(new Date(), days).toISOString();
+  const today = useToday();
+  const since = subDays(parseISO(today), days).toISOString();
 
   const { data: logs, isLoading } = useQuery({
     queryKey: ['exerciseLogs', 'history', user?.id, days],

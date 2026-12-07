@@ -9,8 +9,11 @@ import { useToday } from '@/store/useTodayStore';
 // miegojote?" card (design: "Rytas – miegas (Apple Sveikata)"). null when
 // Health isn't connected (Settings → Apple Health), unavailable (Android, old
 // builds) or has nothing for last night: the card then shows the −/+ stepper.
-export function useHealthSleep(): HealthSleep | null {
-  const enabled = useHealthStore((s) => s.enabled);
+// `wanted` is false for check-ins that never show it (evening, edits), so the
+// native read is skipped.
+export function useHealthSleep(wanted = true): HealthSleep | null {
+  const connected = useHealthStore((s) => s.enabled);
+  const enabled = connected && wanted;
   const today = useToday();
   const { data } = useQuery({
     queryKey: ['health', 'sleep', today],

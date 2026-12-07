@@ -1,18 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { subDays } from 'date-fns';
-import { useEffect, useRef } from 'react';
+import { parseISO, subDays } from 'date-fns';
+import { useEffect, useState } from 'react';
 
 import { useSession } from '@/hooks/useSession';
 import { minutesSince } from '@/lib/dates';
 import { t } from '@/lib/i18n/useTranslation';
 import { supabase } from '@/lib/supabase';
+import { useToday } from '@/store/useTodayStore';
 import type { FlareUp, FlareUpInsert } from '@/types/database.types';
 
 const FOLLOW_UP_WINDOW_DAYS = 5;
 
 export function useFlareUps(days = 30) {
   const { user } = useSession();
-  const since = subDays(new Date(), days).toISOString();
+  const today = useToday();
+  const since = subDays(parseISO(today), days).toISOString();
 
   const { data: flareUps, isLoading } = useQuery({
     queryKey: ['flareUps', user?.id, days],
@@ -99,23 +101,40 @@ async function autoResolveStaleFlareUps(userId: string) {
 // Drives the morning check-in's optional flare-up follow-up prompt: the most
 // recent flare-up from the last FOLLOW_UP_WINDOW_DAYS whose status is still
 // 'ongoing'/'unknown', or null if there's nothing to ask about.
+// `isLoading` stays true until the flare-ups are loaded *and* today's stale
+// sweep has settled, so the candidate doesn't change after the wizard shows.
+// The sweep runs once per user per day, not on every mount.
+const sweeps = new Map<string, Promise<void>>();
+
 export function useFlareUpFollowUpCandidate() {
   const { user } = useSession();
   const queryClient = useQueryClient();
-  const { flareUps, isLoading } = useFlareUps(FOLLOW_UP_WINDOW_DAYS);
-  const hasSweptRef = useRef(false);
+  const today = useToday();
+  const { flareUps, isLoading: flareUpsLoading } = useFlareUps(FOLLOW_UP_WINDOW_DAYS);
+  const sweepKey = user ? `${user.id}:${today}` : null;
+  const [sweptKey, setSweptKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user || hasSweptRef.current) return;
-    hasSweptRef.current = true;
-    void autoResolveStaleFlareUps(user.id).then(() => {
-      queryClient.invalidateQueries({ queryKey: ['flareUps', user.id] });
+    if (!user || !sweepKey) return;
+    let sweep = sweeps.get(sweepKey);
+    if (!sweep) {
+      sweep = autoResolveStaleFlareUps(user.id).then(() =>
+        queryClient.invalidateQueries({ queryKey: ['flareUps', user.id] }),
+      );
+      sweeps.set(sweepKey, sweep);
+    }
+    let cancelled = false;
+    void sweep.then(() => {
+      if (!cancelled) setSweptKey(sweepKey);
     });
-  }, [user, queryClient]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, sweepKey, queryClient]);
 
-  if (isLoading) return null;
-
-  return flareUps.find((flareUp) => flareUp.status === 'ongoing' || flareUp.status === 'unknown') ?? null;
+  const isLoading = flareUpsLoading || (!!sweepKey && sweptKey !== sweepKey);
+  const candidate = flareUps.find((flareUp) => flareUp.status === 'ongoing' || flareUp.status === 'unknown') ?? null;
+  return { candidate: isLoading ? null : candidate, isLoading };
 }
 
 export function useCreateFlareUp() {

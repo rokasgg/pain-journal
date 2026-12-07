@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useCheckinHistory } from '@/hooks/useCheckins';
+import { useCheckinDays } from '@/hooks/useCheckins';
 import { useProfile } from '@/hooks/useProfile';
 import { usePresets } from '@/hooks/useRoutines';
 
@@ -14,7 +14,8 @@ import {
 } from '@/lib/journey';
 import { useToday } from '@/store/useTodayStore';
 
-// Same lookback as History/Wrap, so this shares their cached query.
+// Same lookback as the oak and the check-in celebration, so they share one
+// small (date, type) query.
 const JOURNEY_LOOKBACK_DAYS = 365;
 const ALL_UNLOCKED = getJourneyState(Number.MAX_SAFE_INTEGER);
 
@@ -27,7 +28,7 @@ export interface Journey {
 }
 
 export function useJourney(): Journey {
-  const { checkins, isLoading: checkinsLoading } = useCheckinHistory(JOURNEY_LOOKBACK_DAYS);
+  const { checkinDays, isLoading: checkinsLoading } = useCheckinDays(JOURNEY_LOOKBACK_DAYS);
   const { profile, isLoading: profileLoading } = useProfile();
   const { presets: routines, isLoading: routinesLoading } = usePresets();
   const isLoading = checkinsLoading || profileLoading || routinesLoading;
@@ -36,7 +37,7 @@ export function useJourney(): Journey {
   return useMemo(() => {
     // While loading, report everything unlocked: an existing user should
     // never see locks flash on for a moment before their data arrives.
-    const state = isLoading ? ALL_UNLOCKED : getJourneyState(countLoggedDays(checkins));
+    const state = isLoading ? ALL_UNLOCKED : getJourneyState(countLoggedDays(checkinDays));
     return {
       state,
       isUnlocked: (key: MilestoneKey) => state.unlocked.has(key),
@@ -44,5 +45,5 @@ export function useJourney(): Journey {
       careStepDue: !isLoading && isCareStepDue(state, profile, today),
       isLoading,
     };
-  }, [isLoading, checkins, profile, routines.length, today]);
+  }, [isLoading, checkinDays, profile, routines.length, today]);
 }

@@ -222,7 +222,7 @@ export function CheckinForm({
   // Apple Health's sleep for last night (morning, new check-ins only — an
   // edited entry keeps what was saved). It's shown on the sleep card, and
   // counts as the answer if the user doesn't change it: see healthHours below.
-  const healthSleep = useHealthSleep();
+  const healthSleep = useHealthSleep(isMorning && !defaultValues);
   const health = isMorning && !defaultValues ? healthSleep : null;
   const healthHours = health ? healthAsleepHours(health) : null;
   const previousSleepHours = previous?.checkin.sleep_hours ?? null;
@@ -237,7 +237,7 @@ export function CheckinForm({
       : undefined;
   // Apple Health's steps and workouts for this check-in's day (evening, new
   // check-ins only). Not connected → null, and step 2 is exactly as before.
-  const healthActivityForDay = useHealthActivity(checkinDate);
+  const healthActivityForDay = useHealthActivity(checkinDate, !isMorning && !defaultValues);
   const healthActivity = !isMorning && !defaultValues ? healthActivityForDay : null;
   // Once the user taps any activity chip, their choice wins — even clearing
   // everything never brings Health's selection back.

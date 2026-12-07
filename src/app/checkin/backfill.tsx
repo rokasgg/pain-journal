@@ -1,6 +1,7 @@
+import { endOfDay, parseISO } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useColorScheme, View } from 'react-native';
 
 import { CheckinForm, type CheckinFormData } from '@/components/checkin/CheckinForm';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -8,25 +9,28 @@ import { DatePickerField } from '@/components/ui/DatePickerField';
 import { useCheckinsForDate, useUpsertCheckin } from '@/hooks/useCheckins';
 import { useCheckinCelebration } from '@/hooks/useCheckinCelebration';
 import { useTodayStatus } from '@/hooks/useTodayStatus';
-import { todayLocalDate } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
+import { colors } from '@/lib/theme';
+import { useToday } from '@/store/useTodayStore';
 import type { CheckinType } from '@/types/database.types';
 import { toast } from '@/utils/toast';
 
 export default function BackfillModal() {
   const router = useRouter();
   const { t } = useTranslation();
+  const inactiveChipText = useColorScheme() === 'dark' ? colors.white : colors.strongGray;
   const upsertCheckin = useUpsertCheckin();
   const celebration = useCheckinCelebration();
   const { eveningUnlocked } = useTodayStatus();
-  const [checkinDate, setCheckinDate] = useState<string>(todayLocalDate());
+  const today = useToday();
+  const [checkinDate, setCheckinDate] = useState<string>(today);
   const [checkinType, setCheckinType] = useState<CheckinType>('morning');
   const [showAlreadyLoggedModal, setShowAlreadyLoggedModal] = useState(false);
 
   // Evening check-in for *today* is time-gated the same as on Home — but
   // backfilling a past day's evening is always fine, since the evening has
   // clearly already happened by the time it's being backfilled.
-  const isEveningLockedForDate = checkinDate === todayLocalDate() && !eveningUnlocked;
+  const isEveningLockedForDate = checkinDate === today && !eveningUnlocked;
 
   useEffect(() => {
     if (isEveningLockedForDate && checkinType === 'evening') {
@@ -81,7 +85,7 @@ export default function BackfillModal() {
               label={t('checkin.dateLabel')}
               value={checkinDate}
               onChange={setCheckinDate}
-              maximumDate={new Date()}
+              maximumDate={endOfDay(parseISO(today))}
             />
 
             <View className="gap-2">
@@ -95,16 +99,18 @@ export default function BackfillModal() {
                       key={option}
                       onPress={() => !isLocked && setCheckinType(option)}
                       disabled={isLocked}
-                      className={`flex-1 items-center rounded-lg py-2.5 ${isLocked
-                        ? 'bg-primaryMuted opacity-50 dark:bg-primaryMutedDark'
-                        : isActive
-                          ? 'bg-primary dark:bg-primaryDark'
-                          : 'bg-primaryMuted dark:bg-primaryMutedDark'
-                        }`}
+                      className="flex-1 items-center overflow-hidden rounded-lg bg-primaryMuted py-2.5 dark:bg-primaryMutedDark"
+                      style={{ opacity: isLocked ? 0.5 : 1 }}
                     >
+                      {/* Selected state is an always-rendered layer shown via
+                          opacity, so no className changes on a mounted chip. */}
+                      <View
+                        className="absolute inset-0 bg-primary dark:bg-primaryDark"
+                        style={{ opacity: isActive && !isLocked ? 1 : 0 }}
+                      />
                       <Text
-                        className={`text-sm font-medium capitalize ${isActive && !isLocked ? 'text-white' : 'text-strongGray dark:text-white'
-                          }`}
+                        className="text-sm font-medium capitalize"
+                        style={{ color: isActive && !isLocked ? colors.white : inactiveChipText }}
                       >
                         {t(option === 'morning' ? 'home.morning' : 'home.evening')}
                       </Text>

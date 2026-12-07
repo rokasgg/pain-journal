@@ -1,4 +1,4 @@
-import { useCheckinHistory } from '@/hooks/useCheckins';
+import { useCheckinDays } from '@/hooks/useCheckins';
 import { countLoggedDays } from '@/lib/journey';
 import { getOakStage, type OakStage } from '@/lib/oak';
 
@@ -11,9 +11,9 @@ export interface OakStageState {
 
 // The oak grows with logged days (distinct check-in dates, backfills
 // included), the same count that drives the journey unlocks. Shares
-// useJourney's 365-day query, so it's already cached.
+// useJourney's small (date, type) query, so it's already cached.
 export function useOakStage(): OakStageState {
-  const { checkins, isLoading } = useCheckinHistory(365);
-  const loggedDays = countLoggedDays(checkins);
+  const { checkinDays, isLoading } = useCheckinDays(365);
+  const loggedDays = countLoggedDays(checkinDays);
   return { stage: isLoading ? null : getOakStage(loggedDays), loggedDays };
 }

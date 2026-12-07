@@ -76,6 +76,36 @@ export function useCheckinHistory(days = 30) {
   return { checkins: checkins ?? [], isLoading };
 }
 
+// Just the (date, type) of each check-in. Counting logged days, the oak stage
+// and the celebration snapshot only need these, so they share this small query
+// instead of pulling every column (symptoms jsonb etc.) for a year of rows.
+// The key sits under ['checkins','history',user] so saves still invalidate it.
+export type CheckinDay = Pick<Checkin, 'checkin_date' | 'type'>;
+
+export function useCheckinDays(days = 365) {
+  const { user } = useSession();
+  const today = useToday();
+  const since = format(subDays(parseISO(today), days), 'yyyy-MM-dd');
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['checkins', 'history', user?.id, 'days', days],
+    queryFn: async (): Promise<CheckinDay[]> => {
+      if (!user) return [];
+      const { data: rows, error } = await supabase
+        .from('checkins')
+        .select('checkin_date, type')
+        .eq('user_id', user.id)
+        .gte('checkin_date', since);
+      if (error) throw error;
+      return (rows ?? []) as CheckinDay[];
+    },
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+
+  return { checkinDays: data ?? [], isLoading };
+}
+
 export function useUpsertCheckin() {
   const { user } = useSession();
   const queryClient = useQueryClient();

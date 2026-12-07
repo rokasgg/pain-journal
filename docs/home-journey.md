@@ -9,7 +9,7 @@ Read this when working on Home, unlocks, the welcome guide or the care step. The
     - `insights` and the `careStep` at 7
     - `reports` at 14
   - The logic is `getJourneyState()`, tested in `journey.test.ts`.
-  - `useJourney()` reads `useCheckinHistory(365)`, the same cached key as History and Wrap. **While loading it reports everything unlocked**, so existing users never see locks flash on before their data arrives.
+  - `useJourney()` reads `useCheckinDays(365)` (`src/hooks/useCheckins.ts`): a narrow `select('checkin_date, type')` query shared with `useOakStage` and `useCheckinCelebration`, so Home never pulls a year of full rows just to count days. Its key sits under `['checkins','history',userId]`, so saves invalidate it. **While loading it reports everything unlocked**, so existing users never see locks flash on before their data arrives.
 - **Locked tabs are shown, not hidden.**
   - History and Insights render a `lock-closed` icon and a muted label.
   - The `screenListeners.tabPress` in `(tabs)/_layout.tsx` calls `e.preventDefault()` and opens **`UnlockProgressSheet`** (`src/components/journey/`). That's a bottom sheet built from the mockups in `assets/possible-app-design/message`, and it replaced a plain `toast.info`.
@@ -76,6 +76,7 @@ Read this when working on Home, unlocks, the welcome guide or the care step. The
   - **evening before 16:00:** a small muted "nuo 16:00" on the right (no pill, no live countdown), and the tile + title dimmed to 0.65 opacity (`LOCKED_OPACITY`; 0.6 put the title just under 4.5:1) so only the morning reads as actionable. Don't go much lower: it looks broken. **Small secondary text on Home uses `text-strongGray dark:text-gray`**: bare `text-gray` (#8e8e93) is only 2.95:1 on the light surface.
   - **ready:** a "Start" pill, and the whole row is tappable
   - **Both rows share the card's single background, with no per-row tint.** A green row tint was tried and rejected as ugly, because it split the card into two backgrounds. Instead, **the check-in due right now** (`getNowAction`) gets a glowing Start pill: `GlowPulse` with `radiusClassName="rounded-full"`, plus a white `Shimmer` band that sweeps across it every ~3s. With reduced motion, the halo stays static and there's no shimmer.
+  - The row divider is switched through `style` (`borderBottomWidth`), not a class swap, because `isLast` flips when the training row appears after the profile loads. The card has no per-minute timer: the hour comes from `useTodayStore.clock`, which changes on resume and at the 16:00 unlock.
   - Rows are `items-center`, so the icon tile is vertically centred against the text and the accessory.
   - The first-day-evening "optional morning" behaviour is unchanged.
 - **`WeekCard`** (`src/components/home/WeekCard.tsx`) is **the one week grid on Home.** It replaced `CheckinWeekCard` and `ExerciseWeekCalendar` ("Pratimai šią savaitę"), because two cards with a Mon–Sun row each made users work out which week was which. Don't add another weekday row to Home; add a row to this grid.
