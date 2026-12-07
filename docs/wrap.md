@@ -1,0 +1,17 @@
+# Monthly Wrap
+
+Read this when working on the Monthly Wrap. The global rules are in CLAUDE.md.
+
+- **Monthly Wrap** (Spotify-Wrapped-style story recap of the previous calendar month). By explicit decision it is **monthly only**: a weekly one was rejected because it would stop feeling special and a week is too little data. It also has **no share/export in v1**, so there's no `react-native-view-shot`/`expo-sharing` dependency; add those only if sharing is requested.
+  - **Tone rule:** pain data is mostly negative, so the Wrap celebrates showing up and progress. There is **never a "worst day" slide**; `calmestWeek` is its positive counterpart. "Worse" outcomes (pain up, more flare-ups) use compassionate copy and calm backgrounds, never red.
+  - The engine is `src/lib/wrap.ts` (`buildMonthlyWrap`, pure, tested in `wrap.test.ts`): a `WrapSlide` discriminated union where each slide generator returns `null` when the data doesn't support it. All numbers are plain client-side arithmetic, with no AI call, reusing `dailyAverages`/`meanOfDays`/`countPainFreeDays` from `painTrend.ts`. Thresholds:
+    - a month needs ≥7 logged days to get a Wrap at all (`isWrapAvailable` is the cheap check)
+    - month-over-month comparisons need ≥3 days in both months; a change under 0.3 counts as "steady"
+    - `calmestWeek` needs ≥2 Mon–Sun weeks with ≥3 days each
+    - `sleep` needs ≥3 mornings on each side of 7h and a pain gap of ≥0.5 in favor of more sleep
+    - `training` names the top exercise by *name*, not id, since ids are only unique per routine
+    - range of motion's tone is inverted, because higher is better
+    - flare-ups and exercise logs are bucketed by `toLocalDate()`
+  - `useMonthlyWrap(month)`/`useAvailableWraps()` (`src/hooks/useMonthlyWrap.ts`) reuse the 365-day `useCheckinHistory`/`useFlareUps` caches the History tab already holds. "Seen" state is a persisted per-device Zustand store, `useWrapStore` (`seenMonths`), not a DB column, because it only controls whether Home's `WrapReadyCard` still shows (last month's Wrap, until opened once). Past Wraps stay reachable from the "Monthly Wraps" chip row on History's overview. That row is `flex-wrap` (not a horizontal scroll, which ran off-screen past 3 chips). **Only the newest Wrap's chip glows** (`GlowPulse`, `rounded-full`), and only while its month isn't in `seenMonths`. Older unopened months never take over the glow. A free tap marks it seen, the same as `WrapReadyCard`.
+  - The story screen is `src/app/wrap/[month].tsx`, registered with `presentation: 'fullScreenModal', animation: 'fade'` (an immersive takeover, not a sheet). `StoryProgress` segments fill via a shared value over 6s and auto-advance, except on the last slide. Tap the left third to go back and the rest to go forward, hold to pause, and a haptic fires on each slide change. It drives the shared value with `progress.set()`/`.get()`, **not** `progress.value = …`, because the React Compiler lint rule (`react-hooks/immutability`) errors on mutating a value passed into a hook. Use `.set()` for any new imperative shared-value writes in component callbacks.
+  - All slide copy and visuals live in one `slideContent()` mapper in `src/components/wrap/WrapSlideView.tsx`, with backgrounds in `SLIDE_STYLES` (`lightText` drives native-prop colors like the close icon). Month names: `'LLLL'` (standalone, "spalis") inside sentences like "Jūsų {{month}}", and `'MMMM'` (genitive, "spalio") for "Jūsų {{month}} apžvalga". date-fns' `lt` locale distinguishes the two, and the wrong one is ungrammatical.

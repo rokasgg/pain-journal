@@ -1,0 +1,41 @@
+# Onboarding
+
+Read this when working on onboarding or the profile answers. The global rules are in CLAUDE.md.
+
+- **Onboarding wizard** (`src/app/onboarding.tsx`) runs once after signup/first login, before Home is reachable, gated on `profiles.onboarding_completed` (default `false`) — the redirect lives in `RootLayoutNav`'s existing auth-guard `useEffect` in `src/app/_layout.tsx`, alongside the `(auth)` check, not in a separate effect. Requires the columns in `supabase_onboarding_migration.sql` (repo root — run once in the Supabase SQL editor; this repo has no local `supabase/` CLI folder) to exist on `profiles` before the wizard can save. It uses the same full-page wizard pattern as `physio-visit/new.tsx` (`WizardProgress` + `WizardFooter`, no native header). It also needs `supabase_profile_lifestyle_migration.sql`.
+  - **9 steps, keyed, in an order that depends on the purpose** (`onboardingSteps()` in `src/lib/profileAnswers.ts`, tested):
+    - **The steps:** purpose → where it hurts + what it's like → when it started → professional diagnosis → workday → stress + movement → hunches → check-in length + "exercises from a physio?" → AI.
+    - **Purpose** is saved to `primary_goal` as `track_recovery` / `understand_pain` / `both`; `purposeOf()` also maps the old values.
+      - **Recovery (and both)** asks about the diagnosis early, and shows an optional "When did treatment start?" that sets `healing_started_on`.
+      - **Understand** asks for hunches early and the diagnosis later, with "Not yet" first.
+      - Every path asks the same questions, so the data is the same for everyone.
+    - **The start date is saved to `injury_started_on`.** A rough period becomes an approximate date (`approxStartDate`) with `injury_started_approx: true`, which Injury info shows as "(about)".
+      - The old `injury_onset_date`/`injury_onset_period` columns are retired: the migration backfilled them, and the app no longer reads or writes them.
+      - "Does it spread?" (`pain_radiates`) is no longer asked.
+    - **Diagnosis:** a professional's diagnosis is recorded as-is. The fields are `diagnosis_status`, `diagnosis_text`, `diagnosed_by`, `diagnosed_on` and `diagnosis_notes`. The app never suggests one.
+      - "Yes" also answers the Home care step (`care_status: 'with_professional'`).
+      - The same fields are editable in the Diagnosis card on Settings → Injury info.
+    - **Work, stress + movement, and hunches can be skipped** with "Ask me later" (`SKIPPABLE_STEPS`), which leaves them `null`.
+      - They're saved to `work_type`, `work_hours` (only asked for sitting or standing work), `life_stress` (the *usual* level, not a day's), `exercise_frequency`, `suspected_triggers` (the user's hunches, never facts) and `worst_time_of_day`.
+      - They're all editable on **Settings → About me** (`settings/about-me.tsx`, saves on every change).
+      - A one-time Home `AboutMeCard` appears after 3 logged days while any are unanswered (`hasUnansweredAboutMe`). It's dismissed per account via `useJourneyStore.aboutMeNudgeDoneBy`.
+    - **"Are you doing exercises from a physio?"** sets `training_enabled` directly. The goal question no longer does.
+  - **After the last question comes "Reading your answers"** (`AnalysingAnswers`). The lines come from `analysisSteps()` in `profileAnswers.ts` (tested), and only describe what was really answered; never "AI is analysing".
+    - Lines appear 1 s apart, each spinner turns into a ✓ with `haptics.tick()`, and it ends with `success()`. With reduced motion, all lines show at once.
+    - **The answers are really saved underneath:** `buildProfileUpdate` (without `onboarding_completed`). The screen only moves on once that save resolves, and a failed save toasts and returns to the last question.
+  - **Then comes "Your starting picture"**, whose "Let's start" opens the **free-trial offer** (`phase: 'trial'`). That offer is the last step, and it saves only `onboarding_completed: true`.
+    - **The offer:** the same full-screen `PaywallContent` as `/paywall`, with a purpose-based subtitle (`premium.onboarding.*`). **Its ✕ means "Not now"** and finishes onboarding. It's always skippable, because the daily habit is never paywalled.
+    - **Purchase or restore** → `haptics.success()` and finish. **There's no toast**, because Home's `WelcomeGuide` `<Modal>` would cover the in-tree toast overlay.
+    - It's skipped when the user is already Premium, or when no packages load (Expo Go, Android, missing key).
+    - It sits after the answers are saved and before `onboarding_completed`, so the root guard doesn't redirect mid-offer. Saving that flag earlier would make the root layout leave onboarding. It shows at most 3 "We'll keep an eye on…" cards from `buildStartingPicture()` (`src/lib/startingPicture.ts`, tested).
+    - It uses rules only, no AI: recovery → "your starting point"; long sitting days → Desk breaks; stress; screens → No screens after 22:00; sleep; long days on your feet; "you said evenings are worst".
+    - The same cards are at the bottom of About me.
+  - **A welcome screen comes before question 1** (`src/components/onboarding/OnboardingIntro.tsx`).
+    - It has the acorn-stage `OakTree`, "Welcome, {{name}} 🌱" (name from `user_metadata.name`), one line on why the questions are asked, and "N questions · About 1 minute" chips. N comes from `ONBOARDING_TOTAL_STEPS`, so it can't drift.
+    - The copy is deliberately about the user's goal, not "thanks for downloading our app".
+    - It's local `hasStarted` state, not persisted, and shows no `WizardProgress` (it isn't a question). "Let's begin" fades into question 1, and question 1's Back returns to the intro.
+    - Because the greeting happens here, the post-onboarding `WelcomeGuide` is titled "Here's how it works", not "Welcome!".
+  - The "which areas hurt" question uses `PainLocationsField.tsx` (`src/components/onboarding/`) — a **flat, one-level** multi-select of 8 broad body regions (`PAIN_LOCATION_OPTIONS` in `src/constants/onboarding.ts`: neck, shoulders/upper back, lower back, hips/glutes, arms, legs, head, other). This is deliberately NOT the category→specific-muscle accordion (`MUSCLE_CATEGORY_OPTIONS`/`MUSCLE_NAME_OPTIONS`, e.g. "Levator scapulae") used by the physio visit log's `MuscleNameField.tsx` — that level of clinical detail stays exclusive to logging an actual physio assessment; onboarding only needs a quick region-level toggle, stored in `profiles.pain_locations` as these region values, not muscle names.
+  - Answers are saved as a single `useUpdateProfile()` upsert from the starting-picture screen (`buildProfileUpdate`, not per-step), the way the old injury-info form did — no partial-save-per-step, so leaving the wizard mid-flow loses progress (acceptable since it's a one-time first-run flow, not a form users return to).
+  - Every answer has a real behavioral effect, not just storage: `checkin_depth_preference: 'quick'` collapses `CheckinForm`'s step-3 Symptoms/Triggers into an optional "+ Add more details" expander on step 2 instead of a forced 3rd step (see `isQuickMode`/`totalSteps` in `CheckinForm.tsx`); `ai_insights_enabled: false` hides the Ask AI tile on Insights and the Reports on `insights/visit` and the AI summary text (with a fallback "AI insights are off" message) on `history/patterns.tsx`/`history/physio-summary.tsx` — toggled after onboarding via a new "AI insights" `Switch` row in `(tabs)/settings.tsx`'s Health Info section; `primary_goal` (the purpose) puts "Progress since you started" first in Insights for recovery. The profile answers (diagnosis, About me, hunches) reach the AI and the visit PDF (see Insights). `worst_time_of_day` no longer reorders Home (`CheckinStatusCard` is always morning, then evening); it's a hunch the starting picture says it will check.
+  - All new `Profile` fields are optional/nullable in `src/types/database.types.ts` except `onboarding_completed`/`ai_insights_enabled` (`boolean not null default`) — every screen that reads them treats `null`/`undefined` as "not answered yet" and falls back to the pre-onboarding default behavior (e.g. `ai_insights_enabled ?? true`), so existing profiles created before this migration don't silently lose features.
