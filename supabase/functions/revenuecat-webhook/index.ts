@@ -25,6 +25,7 @@ interface RevenueCatEvent {
   entitlement_ids?: string[] | null;
   period_type?: string;
   expiration_at_ms?: number | null;
+  event_timestamp_ms?: number | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,11 +44,21 @@ function periodType(value: string | undefined): "trial" | "intro" | "normal" | n
   return lower === "trial" || lower === "intro" || lower === "normal" ? lower : null;
 }
 
+// Constant-time comparison, so the secret can't be probed byte by byte.
+function safeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const x = enc.encode(a);
+  const y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const secret = Deno.env.get("REVENUECAT_WEBHOOK_SECRET");
-  if (!secret || req.headers.get("Authorization") !== `Bearer ${secret}`) {
+  if (!secret || !safeEqual(req.headers.get("Authorization") ?? "", `Bearer ${secret}`)) {
     return json({ error: "Unauthorized" }, 401);
   }
 
@@ -79,6 +90,20 @@ Deno.serve(async (req: Request) => {
   const userId = supabaseUserId(event);
   if (!userId) return json({ ok: true, ignored: "no supabase user id" });
 
+  // Webhooks can arrive out of order. If we already wrote this user's row
+  // after this event happened, the row is newer: don't let the event
+  // overwrite it (e.g. a late RENEWAL clobbering a newer EXPIRATION).
+  if (typeof event.event_timestamp_ms === "number") {
+    const { data: existing } = await admin
+      .from("subscriptions")
+      .select("updated_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (existing?.updated_at && new Date(existing.updated_at).getTime() > event.event_timestamp_ms) {
+      return json({ ok: true, ignored: "stale event" });
+    }
+  }
+
   const entitlements = event.entitlement_ids ?? [];
   if (entitlements.length > 0 && !entitlements.includes(ENTITLEMENT_ID)) {
     return json({ ok: true, ignored: "other entitlement" });
@@ -101,7 +126,10 @@ Deno.serve(async (req: Request) => {
   if (expiresAt) row.expires_at = expiresAt;
 
   const { error } = await admin.from("subscriptions").upsert(row);
-  if (error) return json({ error: error.message }, 500);
+  if (error) {
+    console.error("revenuecat-webhook: upsert failed", error.code);
+    return json({ error: "Could not save the subscription." }, 500);
+  }
 
   return json({ ok: true });
 });

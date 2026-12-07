@@ -20,6 +20,8 @@ export async function extractFunctionErrorMessage(error: unknown, fallback: stri
         queryClient.invalidateQueries({ queryKey: ['premium'] });
         return t('premium.requiredError');
       }
+      // 403 from _shared/consent.ts: the user switched AI insights off.
+      if (body?.error_code === 'ai_disabled') return t('premium.aiDisabledError');
       // Daily cap and input cap on the AI chat (chat-about-data).
       if (body?.error_code === 'ai_limit_reached') return t('chat.limitReached');
       if (body?.error_code === 'message_too_long') return t('chat.tooLong');

@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Switch, Text, View, useColorScheme } from 'react-native';
@@ -71,7 +70,6 @@ export default function SettingsScreen() {
   const { trainingEnabled } = useJourney();
 
   const name = (user?.user_metadata?.name as string | undefined) ?? t('common.anonymous');
-  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
   const email = user?.email ?? '';
   const version = Constants.expoConfig?.version ?? '';
 
@@ -176,13 +174,9 @@ export default function SettingsScreen() {
           accessibilityLabel={t('settings.editProfile')}
           className="flex-row items-center gap-4 rounded-3xl bg-surface p-4 active:opacity-70 dark:bg-surfaceDark"
         >
-          {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} contentFit="cover" className="h-14 w-14 rounded-full" />
-          ) : (
-            <View className="h-14 w-14 items-center justify-center rounded-full bg-primary dark:bg-primaryDark">
-              <Text className="text-2xl font-bold text-white">{name.trim().charAt(0).toUpperCase()}</Text>
-            </View>
-          )}
+          <View className="h-14 w-14 items-center justify-center rounded-full bg-primary dark:bg-primaryDark">
+            <Text className="text-2xl font-bold text-white">{name.trim().charAt(0).toUpperCase()}</Text>
+          </View>
           <View className="flex-1 gap-0.5">
             <Text className="text-xl font-bold text-black dark:text-white" numberOfLines={1}>
               {name}

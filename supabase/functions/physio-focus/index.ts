@@ -1,6 +1,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@^0.68";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createAdminClient, requirePremium } from "../_shared/entitlement.ts";
+import { aiUnavailable, requireAiConsent } from "../_shared/consent.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,6 +63,10 @@ Deno.serve(async (req: Request) => {
   const premium = await requirePremium(createAdminClient(), user.id, corsHeaders);
   if (!premium.ok) return premium.response;
 
+  // The user must have AI insights on (_shared/consent.ts).
+  const consent = await requireAiConsent(supabase, user.id, corsHeaders);
+  if (!consent.ok) return consent.response;
+
   const { data: assessments, error: assessmentsError } = await supabase
     .from("physio_assessments")
     .select("visit_date, physio_name, overall_notes, muscle_findings(muscle_name, status, side, severity, notes)")
@@ -70,7 +75,8 @@ Deno.serve(async (req: Request) => {
     .limit(5);
 
   if (assessmentsError) {
-    return new Response(JSON.stringify({ error: assessmentsError.message }), {
+    console.error("physio-focus: load failed", assessmentsError.code);
+    return new Response(JSON.stringify({ error: "Failed to load data." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -84,13 +90,18 @@ Deno.serve(async (req: Request) => {
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
 
-  const response = await anthropic.messages.create({
+  let response: Anthropic.Message;
+  try {
+    response = await anthropic.messages.create({
     model: "claude-opus-5",
     max_tokens: 256,
     output_config: { effort: "low" },
     system: `${SYSTEM_PROMPT}\n\nRespond in ${LANGUAGE_NAMES[locale]}.`,
     messages: [{ role: "user", content: JSON.stringify({ assessments }) }],
   });
+  } catch (apiError) {
+    return aiUnavailable("physio-focus", apiError, corsHeaders);
+  }
 
   if (response.stop_reason === "refusal") {
     return new Response(JSON.stringify({ error: "Summary was declined. Please try again later." }), {

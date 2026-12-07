@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { consumeChatMessage, recordChatUsage, type CallUsage } from "../_shared/aiUsage.ts";
 import { buildDataSummary, CHAT_DATA_LEGEND, sanitiseChatMessages } from "../_shared/chatInput.ts";
 import { createAdminClient, requirePremium } from "../_shared/entitlement.ts";
+import { requireAiConsent } from "../_shared/consent.ts";
 import { detectRedFlag, RED_FLAG_MESSAGE } from "../_shared/redFlags.ts";
 
 import { ABOUT_PROFILE_COLUMNS, ABOUT_PROMPT, buildAbout, TODAYS_STRESS_SELECT } from "../_shared/about.ts";
@@ -79,6 +80,8 @@ function json(body: unknown, status = 200) {
   });
 }
 
+const MAX_STATS_LENGTH = 4000;
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -112,7 +115,8 @@ Deno.serve(async (req: Request) => {
       periodDays = body.period_days;
     }
     // Computed on the phone from the same data; the model quotes it.
-    if (body?.stats && typeof body.stats === "object") {
+    // Capped: it goes straight into the system prompt.
+    if (body?.stats && typeof body.stats === "object" && JSON.stringify(body.stats).length <= MAX_STATS_LENGTH) {
       stats = body.stats;
     }
   } catch {
@@ -162,6 +166,11 @@ Deno.serve(async (req: Request) => {
   const premium = await requirePremium(admin, user.id, corsHeaders);
   if (!premium.ok) return premium.response;
 
+  // The user must have AI insights on (_shared/consent.ts). After the red-flag
+  // branch above, which always answers.
+  const consent = await requireAiConsent(supabase, user.id, corsHeaders);
+  if (!consent.ok) return consent.response;
+
   // Reserve one of today's messages before spending anything (_shared/aiUsage.ts).
   const quota = await consumeChatMessage(admin, user.id, corsHeaders);
   if (!quota.ok) return quota.response;
@@ -196,10 +205,9 @@ Deno.serve(async (req: Request) => {
 
   if (checkinsError || flareUpsError || profileError) {
     await refund();
+    console.error("chat-about-data: data load failed", { checkinsError: checkinsError?.code, flareUpsError: flareUpsError?.code, profileError: profileError?.code });
     return new Response(
-      JSON.stringify({
-        error: (checkinsError ?? flareUpsError ?? profileError)?.message ?? "Failed to load data.",
-      }),
+      JSON.stringify({ error: "Failed to load data." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
@@ -248,9 +256,8 @@ Deno.serve(async (req: Request) => {
   } catch (apiError) {
     await refund();
     const status = (apiError as { status?: number })?.status;
-    const message = apiError instanceof Error ? apiError.message : String(apiError);
-    console.error("chat-about-data: Claude request failed", { status, message });
-    return json({ error: `The AI assistant couldn't answer (${status ?? "network"}): ${message}` });
+    console.error("chat-about-data: Claude request failed", { status });
+    return json({ error: "The AI assistant couldn't answer right now. Please try again." });
   }
 
   if (response.stop_reason === "refusal") {

@@ -2,8 +2,7 @@ import { supabase } from '@/lib/supabase';
 
 import { useAuthStore } from './useAuthStore';
 
-// useAuthStore now pulls in the i18n `t()` helper (for the upload-avatar
-// failure message), which reads useLocaleStore, which persists via
+// useAuthStore now pulls in the i18n `t()` helper (via functionsError), which reads useLocaleStore, which persists via
 // AsyncStorage — mock it the same way jest-expo docs recommend, since the
 // native module isn't available in the test environment.
 jest.mock('@react-native-async-storage/async-storage', () =>

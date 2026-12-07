@@ -63,27 +63,54 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // muscle_findings hang off physio_assessments. Delete them explicitly so
+  // erasure doesn't depend on the FK being "on delete cascade".
+  const { data: assessments } = await admin.from("physio_assessments").select("id").eq("user_id", user.id);
+  const assessmentIds = (assessments ?? []).map((row: { id: string }) => row.id);
+  if (assessmentIds.length > 0) {
+    const { error } = await admin.from("muscle_findings").delete().in("assessment_id", assessmentIds);
+    if (error && error.code !== "PGRST205" && error.code !== "42P01") {
+      console.error("delete-account: muscle_findings failed", error.code);
+      return json({ error: "Could not delete your data. Please try again." }, 500);
+    }
+  }
+
   for (const table of USER_TABLES) {
     const { error } = await admin.from(table).delete().eq("user_id", user.id);
     // A table whose migration was never run has nothing to delete; don't let
     // it block the account deletion (PGRST205 = not in the schema cache,
     // 42P01 = undefined table).
     if (error && (error.code === "PGRST205" || error.code === "42P01")) continue;
-    if (error) return json({ error: `Could not delete ${table}: ${error.message}` }, 500);
+    if (error) {
+      console.error("delete-account: table delete failed", { table, code: error.code });
+      return json({ error: "Could not delete your data. Please try again." }, 500);
+    }
   }
 
   const { error: profileError } = await admin.from("profiles").delete().eq("id", user.id);
-  if (profileError) return json({ error: `Could not delete profile: ${profileError.message}` }, 500);
+  if (profileError) {
+    console.error("delete-account: profile delete failed", profileError.code);
+    return json({ error: "Could not delete your data. Please try again." }, 500);
+  }
 
   // Avatar files live under `${userId}/...` — best-effort; a leftover image
   // must not block account deletion.
-  const { data: files } = await admin.storage.from(AVATAR_BUCKET).list(user.id);
-  if (files && files.length > 0) {
-    await admin.storage.from(AVATAR_BUCKET).remove(files.map((file) => `${user.id}/${file.name}`));
+  // list() returns at most 100 entries, so repeat until the folder is empty
+  // (bounded, in case remove() keeps failing).
+  for (let page = 0; page < 20; page++) {
+    const { data: files } = await admin.storage.from(AVATAR_BUCKET).list(user.id, { limit: 100 });
+    if (!files || files.length === 0) break;
+    const { error: removeError } = await admin.storage
+      .from(AVATAR_BUCKET)
+      .remove(files.map((file) => `${user.id}/${file.name}`));
+    if (removeError) break;
   }
 
   const { error: authError } = await admin.auth.admin.deleteUser(user.id);
-  if (authError) return json({ error: `Could not delete account: ${authError.message}` }, 500);
+  if (authError) {
+    console.error("delete-account: auth delete failed", authError.status);
+    return json({ error: "Could not delete your account. Please try again." }, 500);
+  }
 
   return json({ deleted: true });
 });

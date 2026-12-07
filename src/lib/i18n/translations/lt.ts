@@ -907,9 +907,6 @@ export const lt: typeof en = {
     signOutConfirmTitle: 'Atsijungti nuo Pain Journal?',
     signOutConfirmMessage: 'Jūsų įrašai išsaugoti paskyroje. Priminimai šiame telefone sustos, kol vėl prisijungsite.',
     signedOut: 'Atsijungta.',
-    changeAvatar: 'Keisti nuotrauką',
-    failedUploadAvatar: 'Nepavyko įkelti nuotraukos.',
-    avatarUpdated: 'Nuotrauka atnaujinta!',
     notificationPermissionDenied:
       'Įjunkite pranešimus įrenginio nustatymuose, kad galėtumėte įjungti priminimus.',
     aiInsights: 'DI įžvalgos',
@@ -930,7 +927,6 @@ export const lt: typeof en = {
     discardTitle: 'Atmesti pakeitimus?',
     discardMessage: 'Jūsų profilio pakeitimai nebus išsaugoti.',
     discardConfirm: 'Atmesti',
-    changePhoto: 'Keisti nuotrauką',
     nameLabel: 'Vardas',
     emailLabel: 'El. paštas',
     emailHint: 'El. paštas naudojamas prisijungti, todėl čia jo pakeisti negalima.',
@@ -1481,6 +1477,7 @@ export const lt: typeof en = {
   },
   premium: {
     requiredError: 'Tam reikia Premium. Jūsų įrašai saugūs.',
+    aiDisabledError: 'DI įžvalgos išjungtos. Jas galite įjungti nustatymuose.',
     badge: 'Premium',
     tryFree: 'Išbandyti 7 dienas nemokamai',
     lockedFooter: 'Jūsų įrašai išsaugoti. Premium tik atveria peržiūrą.',

@@ -1,6 +1,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@^0.68";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createAdminClient, requirePremium } from "../_shared/entitlement.ts";
+import { aiUnavailable, requireAiConsent } from "../_shared/consent.ts";
 
 import { ABOUT_PROFILE_COLUMNS, ABOUT_PROMPT, buildAbout, TODAYS_STRESS_SELECT } from "../_shared/about.ts";
 
@@ -71,6 +72,10 @@ Deno.serve(async (req: Request) => {
   const premium = await requirePremium(createAdminClient(), user.id, corsHeaders);
   if (!premium.ok) return premium.response;
 
+  // The user must have AI insights on (_shared/consent.ts).
+  const consent = await requireAiConsent(supabase, user.id, corsHeaders);
+  if (!consent.ok) return consent.response;
+
   const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
   const sinceDate = since.toISOString().slice(0, 10);
 
@@ -99,10 +104,9 @@ Deno.serve(async (req: Request) => {
   ]);
 
   if (checkinsError || flareUpsError || profileError) {
+    console.error("analyze-patterns: data load failed", { checkinsError: checkinsError?.code, flareUpsError: flareUpsError?.code, profileError: profileError?.code });
     return new Response(
-      JSON.stringify({
-        error: (checkinsError ?? flareUpsError ?? profileError)?.message ?? "Failed to load data.",
-      }),
+      JSON.stringify({ error: "Failed to load data." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
@@ -120,13 +124,18 @@ Deno.serve(async (req: Request) => {
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
 
-  const response = await anthropic.messages.create({
+  let response: Anthropic.Message;
+  try {
+    response = await anthropic.messages.create({
     model: "claude-opus-5",
     max_tokens: 1024,
     output_config: { effort: "medium" },
     system: `${SYSTEM_PROMPT}\n\nRespond in ${LANGUAGE_NAMES[locale]}.`,
     messages: [{ role: "user", content: JSON.stringify({ about: buildAbout(profile as Record<string, unknown> | null), checkins, flareUps }) }],
   });
+  } catch (apiError) {
+    return aiUnavailable("analyze-patterns", apiError, corsHeaders);
+  }
 
   if (response.stop_reason === "refusal") {
     return new Response(JSON.stringify({ error: "Analysis was declined. Please try again later." }), {

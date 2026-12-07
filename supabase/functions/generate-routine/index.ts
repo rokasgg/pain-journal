@@ -1,6 +1,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@^0.68";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createAdminClient, requirePremium } from "../_shared/entitlement.ts";
+import { aiUnavailable, requireAiConsent } from "../_shared/consent.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,6 +50,9 @@ const LANGUAGE_NAMES: Record<string, string> = {
 // never stored or logged.
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BASE64_LENGTH = 4_000_000;
+// Caps on client-supplied text, so the quota can't be dodged with huge payloads.
+const MAX_INPUT_TEXT_LENGTH = 4000;
+const MAX_CARRY_FORWARD = 30;
 
 // A sheet must be transcribed, not padded out — so this overrides guideline 4
 // ("if vague, generate conservative exercises") for photos.
@@ -142,6 +146,10 @@ Deno.serve(async (req: Request) => {
   const premium = await requirePremium(createAdminClient(), user.id, corsHeaders);
   if (!premium.ok) return premium.response;
 
+  // The user must have AI insights on (_shared/consent.ts).
+  const consent = await requireAiConsent(supabase, user.id, corsHeaders);
+  if (!consent.ok) return consent.response;
+
   let body;
   try {
     body = await req.json();
@@ -205,7 +213,7 @@ Deno.serve(async (req: Request) => {
     physioNotesOrRawInput = assessment.overall_notes?.trim() || "No notes recorded for this visit.";
     muscleStatesJson = JSON.stringify(assessment.muscle_findings ?? []);
   } else if (source === "manual_input") {
-    const inputText = typeof body?.input_text === "string" ? body.input_text.trim() : "";
+    const inputText = typeof body?.input_text === "string" ? body.input_text.trim().slice(0, MAX_INPUT_TEXT_LENGTH) : "";
     if (!inputText) {
       return new Response(JSON.stringify({ error: "input_text is required for source 'manual_input'." }), {
         status: 400,
@@ -235,7 +243,7 @@ Deno.serve(async (req: Request) => {
   // isValidExercise() used for Claude's own output, since this is now
   // client-supplied data unlike the rest of this function's inputs.
   const carryForwardExercises = Array.isArray(body?.carry_forward_exercises)
-    ? body.carry_forward_exercises.filter(isValidExercise)
+    ? body.carry_forward_exercises.slice(0, MAX_CARRY_FORWARD).filter(isValidExercise)
     : [];
 
   const userMessage =
@@ -264,7 +272,9 @@ ${IMAGE_INSTRUCTIONS}`
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
 
-  const response = await anthropic.messages.create({
+  let response: Anthropic.Message;
+  try {
+    response = await anthropic.messages.create({
     model: "claude-opus-5",
     // 1400 was too low — a routine with several exercises (each with a
     // name/muscle_group/sets-reps/instructions/caution_notes, especially in
@@ -277,6 +287,9 @@ ${IMAGE_INSTRUCTIONS}`
     system: `${SYSTEM_PROMPT}\n\nRespond in ${LANGUAGE_NAMES[locale]}.`,
     messages: [{ role: "user", content }],
   });
+  } catch (apiError) {
+    return aiUnavailable("generate-routine", apiError, corsHeaders);
+  }
 
   if (response.stop_reason === "refusal") {
     return new Response(JSON.stringify({ error: "Routine generation was declined. Please try again later." }), {
@@ -307,9 +320,11 @@ ${IMAGE_INSTRUCTIONS}`
     // Logged (visible in the Supabase Dashboard's Edge Function logs) so a
     // parse failure can actually be diagnosed — what Claude returned matters
     // far more than the generic message the client gets.
+    // Only metadata: the text holds the user's notes / photo transcription.
     console.error("generate-routine: failed to parse Claude response", {
-      parseError,
-      rawText: textBlock?.text,
+      error: parseError instanceof Error ? parseError.name : "unknown",
+      stop_reason: response.stop_reason,
+      usage: response.usage,
     });
     return new Response(JSON.stringify({ error: "Failed to parse the generated routine. Please try again." }), {
       status: 500,
@@ -329,7 +344,7 @@ ${IMAGE_INSTRUCTIONS}`
   // Validate shape before writing anything — never insert a routine row
   // with a malformed exercises array.
   if (!isValidRoutinePayload(parsed)) {
-    console.error("generate-routine: parsed JSON failed shape validation", { parsed });
+    console.error("generate-routine: parsed JSON failed shape validation", { stop_reason: response.stop_reason });
     return new Response(JSON.stringify({ error: "Generated routine had an invalid structure. Please try again." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
