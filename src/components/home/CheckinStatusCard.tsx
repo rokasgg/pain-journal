@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link, type Href } from 'expo-router';
+import { Link, useIsFocused, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, useColorScheme, View } from 'react-native';
 import Animated, {
@@ -71,10 +71,12 @@ const SHIMMER_PAUSE_MS = 2200;
 // "glitter" on the check-in that's due right now. Off with reduced motion.
 function Shimmer({ width }: { width: number }) {
   const reduceMotion = useReducedMotion();
+  // Pause while another tab is showing (tab screens stay mounted).
+  const focused = useIsFocused();
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    if (reduceMotion || width === 0) return;
+    if (reduceMotion || width === 0 || !focused) return;
     progress.set(
       withRepeat(
         withSequence(
@@ -85,7 +87,7 @@ function Shimmer({ width }: { width: number }) {
       ),
     );
     return () => cancelAnimation(progress);
-  }, [reduceMotion, width, progress]);
+  }, [reduceMotion, width, focused, progress]);
 
   const style = useAnimatedStyle(() => ({
     transform: [

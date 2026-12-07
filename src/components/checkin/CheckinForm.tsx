@@ -245,20 +245,22 @@ export function CheckinForm({
   const totalSteps = isQuickMode ? 2 : TOTAL_STEPS;
   const [showMoreDetails, setShowMoreDetails] = useState(false);
 
-  const { control, handleSubmit, setValue } = useForm<CheckinFormData>({
+  const { control, handleSubmit, setValue, getValues, subscribe } = useForm<CheckinFormData>({
     resolver: zodResolver(isMorning ? morningCheckinSchema : eveningCheckinSchema),
     defaultValues: seedFormDefaults(isMorning, defaultValues),
   });
-  const values = useWatch({ control }) as CheckinFormData;
+  // Subscribe to named fields only: watching the whole form re-rendered this
+  // component (and every card in it) on each slider tick or keystroke.
+  const symptoms = useWatch({ control, name: 'symptoms' });
+  const triggers = useWatch({ control, name: 'triggers' });
+  const watchedDidExercises = useWatch({ control: control as Control<EveningCheckinFormData>, name: 'did_exercises' });
+  const watchedExerciseTypes = useWatch({ control: control as Control<EveningCheckinFormData>, name: 'exercise_types' });
   const healthWorkoutTypes = healthActivity ? exerciseTypesFromWorkouts(healthActivity.workouts) : [];
-  const eveningValues = values as EveningCheckinFormData;
-  const healthChipValues =
-    healthWorkoutTypes.length > 0 &&
-    !activityTouched &&
-    eveningValues.did_exercises == null &&
-    (eveningValues.exercise_types ?? []).length === 0
+  const pickHealthChips = (didExercises: boolean | null | undefined, exerciseTypes: string[] | undefined) =>
+    healthWorkoutTypes.length > 0 && !activityTouched && didExercises == null && (exerciseTypes ?? []).length === 0
       ? healthWorkoutTypes
       : null;
+  const healthChipValues = pickHealthChips(watchedDidExercises, watchedExerciseTypes);
 
   // Morning has a real persisted gate (`woke_up_with_pain`); evening has no DB
   // equivalent, so its gate is local UI state. Both are tri-state: null means
@@ -281,6 +283,13 @@ export function CheckinForm({
   // Which step the user tried to leave with a missing answer — the inline
   // message only shows after that attempt, and updates live as they answer.
   const [attemptedStep, setAttemptedStep] = useState<number | null>(null);
+  // Snapshot of the form, kept fresh only after a blocked Next/Save so the
+  // inline message can clear live. Otherwise nothing re-renders on edits.
+  const [liveValues, setLiveValues] = useState<CheckinFormData | null>(null);
+  useEffect(() => {
+    if (attemptedStep === null) return;
+    return subscribe({ formState: { values: true }, callback: ({ values }) => setLiveValues({ ...values }) });
+  }, [attemptedStep, subscribe]);
 
   // Apple Health answers: morning sleep stands in for an unanswered duration,
   // and evening workouts for untouched activity chips. One helper, so the
@@ -294,16 +303,25 @@ export function CheckinForm({
     // Nothing synced for the day → don't send the Health columns at all.
     if (!healthActivity || (healthActivity.steps === null && healthActivity.workouts.length === 0)) return data;
     const evening = data as EveningCheckinFormData;
+    const chips = pickHealthChips(evening.did_exercises, evening.exercise_types);
     return {
       ...evening,
-      ...(healthChipValues ? { did_exercises: true, exercise_types: healthChipValues } : {}),
+      ...(chips ? { did_exercises: true, exercise_types: chips } : {}),
       steps: healthActivity.steps,
       health_workouts: healthActivity.workouts,
     };
   };
-  const effectiveValues = withHealthAnswers(values);
-  const completenessInput = { type, isQuickMode, values: effectiveValues, inPain: inPainAnswer, noSymptomsConfirmed };
-  const currentIssue = attemptedStep === step ? getStepIssue({ ...completenessInput, step }) : null;
+  // Read the form at press time (not render time) so the check always sees
+  // the latest answers without the whole form being watched.
+  const buildCompletenessInput = (data: CheckinFormData) => ({
+    type,
+    isQuickMode,
+    values: withHealthAnswers(data),
+    inPain: inPainAnswer,
+    noSymptomsConfirmed,
+  });
+  const currentIssue =
+    attemptedStep === step && liveValues ? getStepIssue({ ...buildCompletenessInput(liveValues), step }) : null;
   const issueMessage = currentIssue ? t(STEP_ISSUE_MESSAGES[currentIssue]) : undefined;
 
   const goToStep = (next: 1 | 2 | 3) => {
@@ -323,7 +341,9 @@ export function CheckinForm({
   }, [step]);
 
   const handleNext = () => {
-    if (getStepIssue({ ...completenessInput, step })) {
+    const snapshot = getValues();
+    if (getStepIssue({ ...buildCompletenessInput(snapshot), step })) {
+      setLiveValues(snapshot);
       setAttemptedStep(step);
       haptics.error();
       return;
@@ -336,20 +356,22 @@ export function CheckinForm({
     haptics.tick();
     setNoSymptomsConfirmed(true);
     // Clears the symptom answers only — pain areas are a separate answer.
-    setValue('symptoms', { pain_areas: values.symptoms.pain_areas ?? [] });
+    setValue('symptoms', { pain_areas: getValues('symptoms').pain_areas ?? [] });
     setValue('triggers', []);
   };
 
   const handleSymptomsChange = (next: CheckinSymptoms) => {
-    if (symptomAnswersChanged(values.symptoms, next)) setNoSymptomsConfirmed(false);
+    if (symptomAnswersChanged(getValues('symptoms'), next)) setNoSymptomsConfirmed(false);
     setValue('symptoms', next, { shouldDirty: true });
   };
 
   // Re-checks every step, not just the current one, so no path (e.g. a
   // future jump-to-step) can save an incomplete check-in.
   const handleSavePress = () => {
-    const incomplete = firstIncompleteStep(completenessInput, totalSteps);
+    const snapshot = getValues();
+    const incomplete = firstIncompleteStep(buildCompletenessInput(snapshot), totalSteps);
     if (incomplete !== null) {
+      setLiveValues(snapshot);
       setStep(incomplete as 1 | 2 | 3);
       setAttemptedStep(incomplete);
       haptics.error();
@@ -433,12 +455,12 @@ export function CheckinForm({
 
   const symptomsSection = (
     <CheckinSymptomsSection
-      symptoms={values.symptoms}
+      symptoms={symptoms}
       onSymptomsChange={handleSymptomsChange}
       noSymptomsConfirmed={noSymptomsConfirmed}
       onSelectNoSymptoms={selectNoSymptoms}
       showAreas={isInPain}
-      triggers={isMorning ? values.triggers : undefined}
+      triggers={isMorning ? triggers : undefined}
       onTriggersChange={
         isMorning
           ? (next) => {
@@ -447,8 +469,7 @@ export function CheckinForm({
             }
           : undefined
       }
-      notes={isMorning ? undefined : values.notes}
-      onNotesChange={isMorning ? undefined : (next) => setValue('notes', next, { shouldDirty: true })}
+      notesControl={isMorning ? undefined : control}
       errorMessage={currentIssue === 'answerSymptoms' ? issueMessage : undefined}
     />
   );

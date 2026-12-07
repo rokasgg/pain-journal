@@ -7,7 +7,7 @@ export interface StepProgressBarProps {
 
 // Thin horizontal progress bar — replaces StepCounter's "x/y" text for
 // routine/review.tsx, where a step exists per exercise (easily 9+) and
-// neither one-dot-per-step (StepDots) nor plain text read well at that
+// neither one-dot-per-step nor plain text read well at that
 // count. Rendered as a full-width bar under the header, not squeezed into
 // the header's headerRight slot.
 export function StepProgressBar({ step, totalSteps }: StepProgressBarProps) {

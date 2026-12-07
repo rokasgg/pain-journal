@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -34,17 +35,19 @@ const HALO_SHADOW = '0px 0px 18px 3px rgba(79, 122, 92, 0.55)';
 // one element at a time. Respects the OS reduce-motion setting (static halo).
 export function GlowPulse({ active, children, className, radiusClassName = 'rounded-2xl' }: GlowPulseProps) {
   const reduceMotion = useReducedMotion();
+  // Tab screens stay mounted when you switch away: don't keep animating then.
+  const focused = useIsFocused();
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    if (!active || reduceMotion) {
+    if (!active || reduceMotion || !focused) {
       cancelAnimation(progress);
       progress.set(0);
       return;
     }
     progress.set(withRepeat(withTiming(1, { duration: HALF_PERIOD_MS, easing: Easing.inOut(Easing.sin) }), -1, true));
     return () => cancelAnimation(progress);
-  }, [active, reduceMotion, progress]);
+  }, [active, reduceMotion, focused, progress]);
 
   const haloStyle = useAnimatedStyle(() => ({
     opacity: reduceMotion ? STATIC_OPACITY : MIN_OPACITY + progress.value * (1 - MIN_OPACITY),

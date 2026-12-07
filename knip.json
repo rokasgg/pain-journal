@@ -1,0 +1,5 @@
+{
+  "ignore": ["assets/**", "supabase/functions/**"],
+  "ignoreDependencies": ["@react-native-healthkit/core", "babel-preset-expo"],
+  "ignoreExportsUsedInFile": true
+}

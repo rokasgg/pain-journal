@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Pressable, Text, useColorScheme, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, Text, useColorScheme, View } from 'react-native';
 
 import { ChoiceChips } from '@/components/flareup/ChoiceChips';
 import { BodyAreaIcon } from '@/components/training/BodyAreaIcon';
@@ -22,6 +21,11 @@ const GAP = 8;
 
 type SideChoice = AreaSide | 'both';
 
+const tileRows: AreaTile[][] = [];
+for (let index = 0; index < FLARE_AREA_TILES.length; index += COLUMNS) {
+  tileRows.push(FLARE_AREA_TILES.slice(index, index + COLUMNS));
+}
+
 export interface PainAreaGridProps {
   // Stored values: a tile's plain value, optionally prefixed with its side
   // ("Left Shoulders"), plus any older value already saved on the entry.
@@ -33,13 +37,12 @@ interface TileProps {
   tile: AreaTile;
   label: string;
   selected: boolean;
-  width: number;
   onPress: () => void;
 }
 
 // One tile. Selected state is applied through `style`, never a class swap
 // (NativeWind remount gotcha), so light/dark pairs use useColorScheme.
-function AreaTileButton({ tile, label, selected, width, onPress }: TileProps) {
+function AreaTileButton({ tile, label, selected, onPress }: TileProps) {
   const dark = useColorScheme() === 'dark';
   const ring = dark ? colors.primaryDark : colors.accent;
   const ink = dark ? colors.primaryDark : colors.accent;
@@ -48,10 +51,8 @@ function AreaTileButton({ tile, label, selected, width, onPress }: TileProps) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      className="min-h-[84px] items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3"
+      className="min-h-[84px] flex-1 items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3"
       style={{
-        // Explicit width so a short last row has exactly the same tiles.
-        width,
         borderColor: selected ? ring : dark ? colors.borderDark : colors.borderLight,
         backgroundColor: selected ? (dark ? 'rgba(79,122,92,0.2)' : colors.accentMuted) : dark ? colors.surfaceDark : '#FFFFFF',
       }}
@@ -78,8 +79,6 @@ function AreaTileButton({ tile, label, selected, width, onPress }: TileProps) {
 export function PainAreaGrid({ value, onChange }: PainAreaGridProps) {
   const { t } = useTranslation();
   const tr = (key: string) => t(key);
-  const [gridWidth, setGridWidth] = useState(0);
-  const tileWidth = Math.floor((gridWidth - GAP * (COLUMNS - 1)) / COLUMNS);
 
   const tileValues = new Set(FLARE_AREA_TILES.map((tile) => tile.value));
   const entryFor = (base: string) => value.find((entry) => splitAreaSide(entry).base === base);
@@ -102,22 +101,26 @@ export function PainAreaGrid({ value, onChange }: PainAreaGridProps) {
 
   return (
     <View className="gap-3">
-      <View
-        className="flex-row flex-wrap"
-        style={{ gap: GAP }}
-        onLayout={(event: LayoutChangeEvent) => setGridWidth(event.nativeEvent.layout.width)}
-      >
-        {gridWidth > 0 &&
-          FLARE_AREA_TILES.map((tile) => (
-            <AreaTileButton
-              key={tile.value}
-              tile={tile}
-              label={areaLabel(tile.value, tr)}
-              selected={entryFor(tile.value) !== undefined}
-              width={tileWidth}
-              onPress={() => toggle(tile)}
-            />
-          ))}
+      {/* Rows of flex-1 tiles: no layout measuring, so the grid renders on
+          the first frame. A short last row is padded with empty cells so its
+          tiles stay the same width. */}
+      <View style={{ gap: GAP }}>
+        {tileRows.map((row) => (
+          <View key={row[0].value} className="flex-row" style={{ gap: GAP }}>
+            {row.map((tile) => (
+              <AreaTileButton
+                key={tile.value}
+                tile={tile}
+                label={areaLabel(tile.value, tr)}
+                selected={entryFor(tile.value) !== undefined}
+                onPress={() => toggle(tile)}
+              />
+            ))}
+            {Array.from({ length: COLUMNS - row.length }, (_, index) => (
+              <View key={`pad-${index}`} className="flex-1" />
+            ))}
+          </View>
+        ))}
       </View>
 
       {selectedTiles.length > 0 && (

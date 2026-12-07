@@ -1,3 +1,4 @@
+import { Controller, type Control } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { PainAreaGrid } from '@/components/checkin/PainAreaGrid';
@@ -7,6 +8,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { FLARE_TRIGGER_ORDER } from '@/constants/flareUp';
 import { SYMPTOM_OPTIONS, TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
 import { useTranslation } from '@/lib/i18n/useTranslation';
+import type { CheckinFormData } from '@/components/checkin/CheckinForm';
 import type { CheckinSymptoms } from '@/types/database.types';
 
 // Stand-in value for the "Nėra" / "None" chip inside the symptom chip group.
@@ -25,8 +27,8 @@ export interface CheckinSymptomsSectionProps {
   triggers?: string[];
   onTriggersChange?: (next: string[]) => void;
   // Evening notes live here, on the last step. Morning's notes are on step 2.
-  notes?: string | null;
-  onNotesChange?: (next: string) => void;
+  // A Controller, so typing re-renders only the text area, not the wizard.
+  notesControl?: Control<CheckinFormData>;
   errorMessage?: string;
 }
 
@@ -42,8 +44,7 @@ export function CheckinSymptomsSection({
   showAreas,
   triggers,
   onTriggersChange,
-  notes,
-  onNotesChange,
+  notesControl,
   errorMessage,
 }: CheckinSymptomsSectionProps) {
   const { t } = useTranslation();
@@ -110,14 +111,20 @@ export function CheckinSymptomsSection({
         </View>
       )}
 
-      {onNotesChange && (
+      {notesControl && (
         <View className="gap-3">
           <SectionTitle title={t('flareUp.notesLabel')} optional />
-          <SettingsTextArea
-            value={notes ?? ''}
-            onChangeText={onNotesChange}
-            placeholder={t('checkin.notesPlaceholderEvening')}
-            accessibilityLabel={t('flareUp.notesLabel')}
+          <Controller
+            control={notesControl}
+            name="notes"
+            render={({ field: { value, onChange } }) => (
+              <SettingsTextArea
+                value={value ?? ''}
+                onChangeText={onChange}
+                placeholder={t('checkin.notesPlaceholderEvening')}
+                accessibilityLabel={t('flareUp.notesLabel')}
+              />
+            )}
           />
         </View>
       )}
