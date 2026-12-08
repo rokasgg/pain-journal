@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack, useRouter, useSegments, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppSplashScreen } from '@/components/AppSplashScreen';
@@ -96,25 +96,28 @@ function RootLayoutNav() {
     wasAuthenticatedRef.current = isAuthenticated;
   }, [session, passwordRecovery]);
 
+  const isAuthenticated = !!session;
+  // profile is auto-created by the on_auth_user_created DB trigger, so once
+  // authenticated it should exist; treat a still-missing row as "not
+  // onboarded yet" rather than crashing the redirect logic.
+  const needsOnboarding = isAuthenticated && !profile?.onboarding_completed;
+
+  // All redirect rules live in lib/authRedirect.ts (tested). Cast: the
+  // generated route types don't list routes added since the last typegen.
+  // Null while session/profile are still loading (nothing to decide yet).
+  const redirectTarget =
+    isLoading || profileLoading
+      ? null
+      : resolveAuthRedirect({
+          isAuthenticated,
+          segments: segments as readonly string[],
+          needsOnboarding,
+          passwordRecovery,
+        });
+
   useEffect(() => {
-    if (isLoading || profileLoading) return;
-
-    const isAuthenticated = !!session;
-    // profile is auto-created by the on_auth_user_created DB trigger, so once
-    // authenticated it should exist; treat a still-missing row as "not
-    // onboarded yet" rather than crashing the redirect logic.
-    const needsOnboarding = isAuthenticated && !profile?.onboarding_completed;
-
-    // All redirect rules live in lib/authRedirect.ts (tested). Cast: the
-    // generated route types don't list routes added since the last typegen.
-    const target = resolveAuthRedirect({
-      isAuthenticated,
-      segments: segments as readonly string[],
-      needsOnboarding,
-      passwordRecovery,
-    });
-    if (target) router.replace(target as Href);
-  }, [session, isLoading, profile, profileLoading, segments, router, passwordRecovery]);
+    if (redirectTarget) router.replace(redirectTarget as Href);
+  }, [redirectTarget, router]);
 
   const showSplash = isLoading || profileLoading || todayLoading || premiumLoading || !minTimeElapsed;
 
@@ -124,6 +127,12 @@ function RootLayoutNav() {
 
   return (
     <ErrorBoundary>
+      {/* The navigator remounts on its default route (Home) when the splash
+          ends, so e.g. a brand-new user would see Home for a second or two
+          before the guard's redirect to onboarding/login lands. While a
+          redirect is still pending, the splash stays on top (same look, no
+          fade-in) and covers it. The Stack stays mounted underneath so the
+          replace can actually run. */}
       <Stack
         screenOptions={({ route, navigation }) => ({
           headerShown: false,
@@ -460,6 +469,11 @@ function RootLayoutNav() {
       <WateringCelebrationHost />
       <TrainingCelebrationHost />
       <KeyboardDoneBar />
+      {redirectTarget ? (
+        <View className="absolute inset-0" pointerEvents="auto">
+          <AppSplashScreen instant />
+        </View>
+      ) : null}
     </ErrorBoundary>
   );
 }
