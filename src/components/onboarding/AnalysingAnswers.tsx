@@ -17,8 +17,11 @@ import { colors } from '@/lib/theme';
 import { haptics } from '@/utils/haptics';
 
 const LINE_INTERVAL_MS = 1000;
-const DONE_HOLD_MS = 600;
-const REDUCED_MOTION_HOLD_MS = 1000;
+// The last line keeps its spinner for one more beat, then the screen holds on
+// "ready" (the oak grows a stage) before moving on, so the jump to the
+// starting picture never feels abrupt.
+const DONE_HOLD_MS = 1600;
+const REDUCED_MOTION_HOLD_MS = 1600;
 
 interface AnalysingAnswersProps {
   steps: AnalysisStep[];
@@ -36,7 +39,8 @@ export function AnalysingAnswers({ steps, ready, onDone }: AnalysingAnswersProps
   const reduceMotion = useReducedMotion();
   const [revealed, setRevealed] = useState(reduceMotion ? steps.length : 1);
   const allRevealed = revealed >= steps.length;
-  const finished = allRevealed && ready;
+  const [settled, setSettled] = useState(false);
+  const finished = allRevealed && settled && ready;
   const onDoneRef = useRef(onDone);
   useEffect(() => {
     onDoneRef.current = onDone;
@@ -51,6 +55,13 @@ export function AnalysingAnswers({ steps, ready, onDone }: AnalysingAnswersProps
     }, LINE_INTERVAL_MS);
     return () => clearTimeout(timer);
   }, [revealed, allRevealed]);
+
+  // The last line spins for a full beat before it can be ticked off.
+  useEffect(() => {
+    if (!allRevealed) return;
+    const timer = setTimeout(() => setSettled(true), LINE_INTERVAL_MS);
+    return () => clearTimeout(timer);
+  }, [allRevealed]);
 
   useEffect(() => {
     if (!finished) return;
@@ -73,13 +84,13 @@ export function AnalysingAnswers({ steps, ready, onDone }: AnalysingAnswersProps
     <View className="flex-1 px-8">
       <View className="flex-1 items-center justify-center gap-3">
         <Animated.View style={breathStyle}>
-          <OakTree stage={1} size={96} />
+          <OakTree stage={finished ? 2 : 1} size={96} />
         </Animated.View>
         <Text className="text-center text-2xl font-bold text-black dark:text-white">
-          {t('onboarding.analysing.title')}
+          {t(finished ? 'onboarding.analysing.doneTitle' : 'onboarding.analysing.title')}
         </Text>
         <Text className="text-center text-[15px] leading-5 text-inkSecondary dark:text-gray">
-          {t('onboarding.analysing.description')}
+          {t(finished ? 'onboarding.analysing.doneDescription' : 'onboarding.analysing.description')}
         </Text>
       </View>
       <View className="flex-[2] gap-4 pt-4">

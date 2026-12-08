@@ -1124,6 +1124,8 @@ export const en = {
     analysing: {
       title: 'Reading your answers…',
       description: 'Getting the app ready around what you told us.',
+      doneTitle: "Your starting picture is ready 🌱",
+      doneDescription: "Here's what we'll keep an eye on first.",
       reading: 'Reading your answers',
       diagnosis: 'Noting your diagnosis',
       areas: 'Noting where it hurts',

@@ -1130,6 +1130,8 @@ export const lt: typeof en = {
     analysing: {
       title: 'Peržiūrime jūsų atsakymus…',
       description: 'Pritaikome programėlę pagal tai, ką papasakojote.',
+      doneTitle: "Jūsų pradinis vaizdas paruoštas 🌱",
+      doneDescription: "Štai ką stebėsime pirmiausia.",
       reading: 'Skaitome jūsų atsakymus',
       diagnosis: 'Užrašome jūsų diagnozę',
       areas: 'Užrašome, kur skauda',
