@@ -15,7 +15,7 @@ Read this when working on components, NativeWind styling, theming, colours or th
 - Standard screen container: `flex-1 items-center justify-center bg-white dark:bg-black` (or `bg-white dark:bg-black px-6` for forms).
 - Standard text color pair: `text-black dark:text-white`. Secondary/placeholder text: `text-gray-500`/`#8e8e93` (also used for `placeholderTextColor`, which NativeWind can't style directly).
 - Inputs: never hand-roll a `TextInput` on a screen — use `components/ui/Input` (`rounded-lg border border-gray-300 px-4 py-3 text-black dark:border-gray-700 dark:text-white`, switches to `border-red-600 dark:border-red-500` when it has an `error`).
-- Primary buttons: `rounded-lg bg-black py-3 dark:bg-white` with inverted text `text-white dark:text-black`; for buttons with multiple variants, use the `components/ui/Button` component instead of hand-rolling one.
+- Primary buttons: `rounded-lg bg-black py-3 dark:bg-white` with inverted text `text-white dark:text-black`; for buttons with multiple variants, use the `components/ui/Button` component instead of hand-rolling one. `Button` takes `loading` for async submits (spinner instead of the title, presses blocked, not dimmed); `disabled` dims via `style`, not a className swap.
 - Never use `StyleSheet.create` or inline `style={}` for anything expressible in Tailwind; `style` is reserved for values NativeWind cannot express (e.g. dynamic numeric layout from measurements).
 
 ## Theming (`src/store/useThemeStore.ts`)

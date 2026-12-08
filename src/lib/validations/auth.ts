@@ -4,18 +4,35 @@ import { z } from 'zod';
 // at module load time, before any component (and thus useTranslation()) can
 // run, so screens run `errors.field?.message` through `t(...)` when reading
 // it (see login.tsx/register.tsx/forgot-password.tsx).
+
+// Must match Supabase → Auth → Email → "Minimum password length".
+export const PASSWORD_MIN_LENGTH = 8;
+
+// Digits in the email code ({{ .Token }}). Must match Supabase's email OTP length.
+export const OTP_LENGTH = 6;
+
+// Autofill and paste can bring stray spaces; Supabase lowercases emails itself.
+const emailField = z.string().trim().min(1, 'validation.emailRequired').email('validation.emailInvalid');
+
+const newPasswordField = z
+  .string()
+  .min(1, 'validation.passwordRequired')
+  .min(PASSWORD_MIN_LENGTH, 'validation.passwordMinLength');
+
+// Login only checks the field is filled: accounts created before the 8-character
+// rule may still have shorter passwords, and Supabase is the judge anyway.
 export const loginSchema = z.object({
-  email: z.string().min(1, 'validation.emailRequired').email('validation.emailInvalid'),
-  password: z.string().min(1, 'validation.passwordRequired').min(6, 'validation.passwordMinLength'),
+  email: emailField,
+  password: z.string().min(1, 'validation.passwordRequired'),
 });
 
 export type LoginFormData = z.infer<typeof loginSchema>;
 
 export const registerSchema = z
   .object({
-    name: z.string().min(1, 'validation.nameRequired'),
-    email: z.string().min(1, 'validation.emailRequired').email('validation.emailInvalid'),
-    password: z.string().min(1, 'validation.passwordRequired').min(6, 'validation.passwordMinLength'),
+    name: z.string().trim().min(1, 'validation.nameRequired'),
+    email: emailField,
+    password: newPasswordField,
     confirmPassword: z.string().min(1, 'validation.confirmPasswordRequired'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -26,7 +43,16 @@ export const registerSchema = z
 export type RegisterFormData = z.infer<typeof registerSchema>;
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().min(1, 'validation.emailRequired').email('validation.emailInvalid'),
+  email: emailField,
 });
 
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
+
+export const otpCodeSchema = z.object({
+  code: z
+    .string()
+    .min(1, 'validation.codeRequired')
+    .regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), 'validation.codeInvalid'),
+});
+
+export type OtpCodeFormData = z.infer<typeof otpCodeSchema>;

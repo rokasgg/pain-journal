@@ -1,4 +1,6 @@
-import { Pressable, Text, type PressableProps } from 'react-native';
+import { ActivityIndicator, Pressable, Text, type PressableProps } from 'react-native';
+
+import { colors } from '@/lib/theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline';
 
@@ -22,6 +24,8 @@ export interface ButtonProps extends PressableProps {
   variant?: ButtonVariant;
   className?: string;
   textClassName?: string;
+  // Shows a spinner instead of the title and blocks presses (async submit).
+  loading?: boolean;
 }
 
 export function Button({
@@ -30,17 +34,27 @@ export function Button({
   className,
   textClassName,
   disabled,
+  loading = false,
   ...props
 }: ButtonProps) {
+  const isDisabled = !!disabled || loading;
   const styles = variantStyles[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
-      className={`items-center justify-center rounded-lg px-4 py-3 ${styles.container} ${disabled ? 'opacity-50' : ''} ${className ?? ''}`}
+      disabled={isDisabled}
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      // Dimmed via style, not a className swap (NativeWind remount gotcha).
+      style={{ opacity: disabled ? 0.5 : 1 }}
+      className={`items-center justify-center rounded-lg px-4 py-3 ${styles.container} ${className ?? ''}`}
       {...props}>
-      <Text className={`text-base font-semibold ${styles.text} ${textClassName ?? ''}`}>{title}</Text>
+      {loading ? (
+        <ActivityIndicator color={variant === 'primary' ? colors.white : colors.primary} />
+      ) : (
+        <Text className={`text-base font-semibold ${styles.text} ${textClassName ?? ''}`}>{title}</Text>
+      )}
     </Pressable>
   );
 }

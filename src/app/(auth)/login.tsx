@@ -1,14 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
+import { Link, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { OakTree } from '@/components/OakTree';
+import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useKeepFocusedInputVisible } from '@/hooks/useKeepFocusedInputVisible';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { colors } from '@/lib/theme';
 import { loginSchema, type LoginFormData } from '@/lib/validations/auth';
 import { useAuthStore } from '@/store/useAuthStore';
 import { skipAuthForDev } from '@/utils/devAuth';
@@ -19,6 +20,8 @@ const LOGO_SIZE = 96;
 
 export default function LoginScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const keepFocusedVisible = useKeepFocusedInputVisible();
   const signIn = useAuthStore((state) => state.signIn);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -33,11 +36,18 @@ export default function LoginScreen() {
 
   const onSubmit = async (data: LoginFormData) => {
     setIsSubmitting(true);
-    const { error } = await signIn(data.email, data.password);
+    const { error, needsConfirmation } = await signIn(data.email, data.password);
     setIsSubmitting(false);
 
     if (error) {
       toast.error(error);
+      return;
+    }
+
+    // Email not confirmed yet: a fresh code was sent, so finish sign-up
+    // instead of hitting a dead end.
+    if (needsConfirmation) {
+      router.push({ pathname: '/(auth)/verify-code', params: { email: data.email, purpose: 'signup' } } as unknown as Href);
       return;
     }
 
@@ -51,7 +61,9 @@ export default function LoginScreen() {
       <ScrollView
         className="flex-1 bg-background dark:bg-backgroundDark"
         contentContainerClassName="flex-grow justify-center gap-4 px-6 py-8"
+        {...keepFocusedVisible}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
       >
         <View className="mb-2 items-center">
@@ -99,17 +111,12 @@ export default function LoginScreen() {
           )}
         />
 
-        <Pressable
+        <Button
+          title={t('auth.logIn')}
           onPress={handleSubmit(onSubmit)}
-          disabled={isSubmitting}
-          className="mt-2 items-center rounded-lg bg-primary py-3 disabled:opacity-50 dark:bg-primaryDark"
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <Text className="font-semibold text-white">{t('auth.logIn')}</Text>
-          )}
-        </Pressable>
+          loading={isSubmitting}
+          className="mt-2"
+        />
 
         <Link href="/(auth)/forgot-password" asChild>
           <Pressable className="items-center py-1">

@@ -13,7 +13,7 @@ export function AppSplashScreen() {
       <Animated.View entering={FadeIn.duration(250)}>
         <OakTree stage={5} size={OAK_SIZE} />
       </Animated.View>
-      <Text className="text-4xl font-bold text-black dark:text-white">Pain Journal</Text>
+      <Text className="text-4xl font-bold text-black dark:text-white">Oakwise</Text>
     </View>
   );
 }

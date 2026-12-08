@@ -4,6 +4,17 @@ Read this when working on forms, validation, Input, keyboard handling or date pi
 
 ## Auth screens
 - **Auth inputs declare `textContentType`/`autoComplete`:** register uses `newPassword`/`new-password` on *both* password fields, login uses `password`/`current-password`, plus email/name. Without them iOS guesses, and painted its yellow "Strong Password" autofill styling onto only the repeat-password field, which made it look unstyled.
+- **Email is confirmed with a 6-digit code typed in the app, never a link.** Supabase's "Confirm signup" template sends `{{ .Token }}`. Flow:
+  - register → `signUp` → `(auth)/verify-code?email=…&purpose=signup` → `verifyCode` → session → the root guard moves on (onboarding). Register **always** opens the code screen, even when the email already has an account: Supabase then sends nothing and returns a fake success, and the app must not reveal which emails are registered. That's why the code screen also has "Already have an account? Log in".
+  - login with an unconfirmed email: `signIn` sees `email_not_confirmed`, requests a fresh code itself and returns `needsConfirmation: true`; login pushes the code screen. No dead-end error.
+- **`CodeEntryForm`** (`src/components/auth/`, reused by password reset): one `Input` with `keyboardType="number-pad"`, `textContentType="oneTimeCode"`, `autoComplete="one-time-code"` (iOS offers the code from Mail). `sanitizeCode()` keeps digits only (paste/autofill can bring spaces); it auto-submits at `OTP_LENGTH` digits, guarded by a ref against double submits.
+  - A wrong or expired code shows **under the field**, not in a toast: toasts are tap-to-dismiss dialogs and got in the way of retyping. Supabase answers both cases with `otp_expired`, so one message covers both. The field clears and refocuses.
+  - "Send a new code" waits `RESEND_COOLDOWN_SECONDS` (60, Supabase's default per-address limit), counting down via `cooldownRemaining()` (`src/lib/authCode.ts`, tested). Resend errors (rate limit, offline) are toasts.
+  - "Change email" goes back to the form that sent the code (still filled in).
+- **Passwords:** new passwords need `PASSWORD_MIN_LENGTH` = 8 (`validations/auth.ts`), matching Supabase's "Minimum password length". The **login** schema only requires a non-empty password, so accounts created under the old 6-character rule can still log in.
+- Emails are `.trim()`med by the schemas (autofill can add a trailing space).
+- Auth error messages come from `authErrorMessage()` (`src/lib/authErrors.ts`, tested), which maps Supabase error **codes** (`invalid_credentials`, `otp_expired`, `over_email_send_rate_limit`, `weak_password`, …) to `auth.errors.*` keys and falls back to Supabase's message. Map by `error.code`, never by message text.
+- Submit buttons on auth screens use the shared `Button` with `loading`.
 
 ## Form Validation (React Hook Form + Zod)
 - Schemas live in `src/lib/validations/<domain>.ts` (e.g. `auth.ts`), one `z.object({...})` per form, each exporting both the schema and its inferred type: `export type XFormData = z.infer<typeof xSchema>`.

@@ -1,9 +1,9 @@
-# Pain Journal
+# Oakwise
 
 
 # App Name
 
-   Pain Journal
+   Oakwise
 
    ## Demo Video
    [(https://www.loom.com/share/XXXXXXXX)]

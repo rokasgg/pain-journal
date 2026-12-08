@@ -1,4 +1,4 @@
-import { loginSchema, registerSchema } from './auth';
+import { forgotPasswordSchema, loginSchema, otpCodeSchema, PASSWORD_MIN_LENGTH, registerSchema } from './auth';
 
 describe('loginSchema', () => {
   it('accepts a valid email and password', () => {
@@ -11,9 +11,20 @@ describe('loginSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects a password shorter than 6 characters', () => {
-    const result = loginSchema.safeParse({ email: 'user@example.com', password: '123' });
+  it('rejects an empty password', () => {
+    const result = loginSchema.safeParse({ email: 'user@example.com', password: '' });
     expect(result.success).toBe(false);
+  });
+
+  // Accounts created before the 8-character rule must still be able to log in.
+  it('does not apply the new-password minimum length', () => {
+    const result = loginSchema.safeParse({ email: 'user@example.com', password: 'abc' });
+    expect(result.success).toBe(true);
+  });
+
+  it('trims spaces around the email', () => {
+    const result = loginSchema.safeParse({ email: '  user@example.com ', password: 'x' });
+    expect(result.success && result.data.email).toBe('user@example.com');
   });
 });
 
@@ -21,8 +32,8 @@ describe('registerSchema', () => {
   const base = {
     name: 'Jane Doe',
     email: 'jane@example.com',
-    password: 'secret1',
-    confirmPassword: 'secret1',
+    password: 'secret12',
+    confirmPassword: 'secret12',
   };
 
   it('accepts matching passwords', () => {
@@ -35,5 +46,40 @@ describe('registerSchema', () => {
     if (!result.success) {
       expect(result.error.issues[0].path).toEqual(['confirmPassword']);
     }
+  });
+
+  it(`requires at least ${PASSWORD_MIN_LENGTH} characters`, () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
+    const result = registerSchema.safeParse({ ...base, password: 'secret1', confirmPassword: 'secret1' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]).toMatchObject({ path: ['password'], message: 'validation.passwordMinLength' });
+    }
+  });
+
+  it('rejects a name that is only spaces', () => {
+    expect(registerSchema.safeParse({ ...base, name: '   ' }).success).toBe(false);
+  });
+});
+
+describe('forgotPasswordSchema', () => {
+  it('requires a valid email', () => {
+    expect(forgotPasswordSchema.safeParse({ email: 'a@b.co' }).success).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: '' }).success).toBe(false);
+  });
+});
+
+describe('otpCodeSchema', () => {
+  it('accepts exactly 6 digits', () => {
+    expect(otpCodeSchema.safeParse({ code: '012345' }).success).toBe(true);
+  });
+
+  it.each(['', '12345', '1234567', '12a456', '123 45'])('rejects %p', (code) => {
+    expect(otpCodeSchema.safeParse({ code }).success).toBe(false);
+  });
+
+  it('uses the required message for an empty code', () => {
+    const result = otpCodeSchema.safeParse({ code: '' });
+    expect(!result.success && result.error.issues[0].message).toBe('validation.codeRequired');
   });
 });

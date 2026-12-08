@@ -25,4 +25,14 @@ describe('Button', () => {
 
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  it('shows a spinner instead of the title and ignores presses while loading', () => {
+    const onPress = jest.fn();
+    render(<Button title="Sign in" onPress={onPress} loading />);
+
+    expect(screen.queryByText('Sign in')).toBeNull();
+    fireEvent.press(screen.getByRole('button'));
+
+    expect(onPress).not.toHaveBeenCalled();
+  });
 });
