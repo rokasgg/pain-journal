@@ -8,7 +8,7 @@ import { format, parseISO, subDays } from 'date-fns';
 export const FREE_HISTORY_DAYS = 30;
 
 /** RevenueCat entitlement identifier. Must match the dashboard + edge functions. */
-export const PREMIUM_ENTITLEMENT = 'pain_journaling_pro';
+export const PREMIUM_ENTITLEMENT = 'oakwise_premium';
 
 export const TRIAL_DAYS = 7;
 

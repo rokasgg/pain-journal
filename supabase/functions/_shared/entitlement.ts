@@ -11,7 +11,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 // Secrets: REVENUECAT_SECRET_KEY (RevenueCat → API keys → secret key).
 // Without it, the fallback is skipped and only the table counts.
 
-export const ENTITLEMENT_ID = "pain_journaling_pro";
+export const ENTITLEMENT_ID = "oakwise_premium";
 
 export interface SubscriptionRow {
   user_id: string;

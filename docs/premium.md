@@ -11,7 +11,7 @@ Read this when working on Premium gates, the paywall, RevenueCat or subscription
   - **Keys:** local `.env` uses RevenueCat's **Test Store** key (`test_…`, simulated purchases, no App Store Connect needed). `loadPurchases()` refuses a `test_` key outside `__DEV__`, so TestFlight/App Store builds need the `appl_…` key (in `eas.json`'s env).
   - **Not used on purpose:** RevenueCat's SPM/Swift setup (the RN package already bundles the iOS SDK via CocoaPods), `react-native-purchases-ui` Paywalls (the custom `paywall.tsx` is translated and feature-specific) and Customer Center (a possible later addition to the Settings Premium row; it needs that same native package).
   - App user id = the Supabase user id. `usePremiumLifecycle()` (root layout) logs in and out and pushes CustomerInfo updates into the cache.
-  - The entitlement id is `pain_journaling_pro` (`PREMIUM_ENTITLEMENT` in `premium.ts` and `ENTITLEMENT_ID` in `_shared/entitlement.ts` must match). The 7-day trial is an App Store intro offer, not app logic.
+  - The entitlement id is `oakwise_premium` (`PREMIUM_ENTITLEMENT` in `premium.ts` and `ENTITLEMENT_ID` in `_shared/entitlement.ts` must match). The 7-day trial is an App Store intro offer, not app logic.
 - **The source of truth is the `subscriptions` table** (`supabase_premium_migration.sql`, repo root, run once). It's select-only for the user, and only the service role writes it. **It's deliberately not a `profiles` column:** the client upserts profiles, so a user could grant themselves Premium.
   - **`revenuecat-webhook`** (deploy with `--no-verify-jwt`, secret `REVENUECAT_WEBHOOK_SECRET`, sent by RevenueCat as `Authorization: Bearer …`) upserts it from RevenueCat events.
   - Active means `expires_at > now()`, so a cancellation keeps access until the period ends.
@@ -44,7 +44,7 @@ Read this when working on Premium gates, the paywall, RevenueCat or subscription
 - **Settings:** a "Pain Journal Premium" row at the top (Free / trial until / renews / ends). Free → the paywall; Premium → `showManageSubscriptions()`, falling back to the App Store subscriptions URL.
 - **Store setup (manual):**
   - App Store Connect: a subscription group, monthly + annual, each with a 7-day free intro offer.
-  - RevenueCat: the products, the `pain_journaling_pro` entitlement, the current offering (packages `$rc_annual` → `yearly`, `$rc_monthly` → `monthly`; the paywall sorts and labels by package type and shows only these two. **There is no lifetime product**: the webhook and REST fallback treat a grant without an expiry as not Premium), and the webhook URL + secret.
+  - RevenueCat: the products, the `oakwise_premium` entitlement, the current offering (packages `$rc_annual` → `yearly`, `$rc_monthly` → `monthly`; the paywall sorts and labels by package type and shows only these two. **There is no lifetime product**: the webhook and REST fallback treat a grant without an expiry as not Premium), and the webhook URL + secret.
   - `supabase secrets set REVENUECAT_WEBHOOK_SECRET=… REVENUECAT_SECRET_KEY=…`
   - Redeploy the five AI functions, plus `delete-account` and `revenuecat-webhook`.
 - **Not built yet:** a "Try Premium" CTA on the journey's "✨ New" cards for features that are also Premium, and Android (Play Billing via RevenueCat).

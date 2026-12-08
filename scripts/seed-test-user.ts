@@ -310,7 +310,7 @@ async function main() {
   if (PREMIUM) {
     const { error } = await db.from('subscriptions').upsert({
       user_id: userId,
-      entitlement: 'pain_journaling_pro',
+      entitlement: 'oakwise_premium',
       product_id: 'yearly',
       period_type: 'normal',
       expires_at: iso(addDays(today, 365)),
