@@ -1,4 +1,11 @@
-import { forgotPasswordSchema, loginSchema, otpCodeSchema, PASSWORD_MIN_LENGTH, registerSchema } from './auth';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  newPasswordSchema,
+  otpCodeSchema,
+  PASSWORD_MIN_LENGTH,
+  registerSchema,
+} from './auth';
 
 describe('loginSchema', () => {
   it('accepts a valid email and password', () => {
@@ -81,5 +88,31 @@ describe('otpCodeSchema', () => {
   it('uses the required message for an empty code', () => {
     const result = otpCodeSchema.safeParse({ code: '' });
     expect(!result.success && result.error.issues[0].message).toBe('validation.codeRequired');
+  });
+});
+
+describe('newPasswordSchema', () => {
+  it('accepts matching passwords of the minimum length', () => {
+    expect(newPasswordSchema.safeParse({ password: 'abcd1234', confirmPassword: 'abcd1234' }).success).toBe(true);
+  });
+
+  it('rejects a short password', () => {
+    const result = newPasswordSchema.safeParse({ password: 'abc1234', confirmPassword: 'abc1234' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]).toMatchObject({ path: ['password'], message: 'validation.passwordMinLength' });
+    }
+  });
+
+  it('attaches the mismatch to confirmPassword', () => {
+    const result = newPasswordSchema.safeParse({ password: 'abcd1234', confirmPassword: 'abcd12345' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]).toMatchObject({ path: ['confirmPassword'], message: 'validation.passwordsDoNotMatch' });
+    }
+  });
+
+  it('requires the repeat field', () => {
+    expect(newPasswordSchema.safeParse({ password: 'abcd1234', confirmPassword: '' }).success).toBe(false);
   });
 });

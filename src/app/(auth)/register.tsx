@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { AppleSignInButton } from '@/components/auth/AppleSignInButton';
 import { OakTree } from '@/components/OakTree';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -147,6 +148,8 @@ export default function RegisterScreen() {
           loading={isSubmitting}
           className="mt-2"
         />
+
+        <AppleSignInButton />
 
         <Link href="/(auth)/login" asChild>
           <Pressable className="items-center py-3">

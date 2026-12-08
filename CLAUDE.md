@@ -35,7 +35,7 @@ supabase_*.sql        Migrations at repo root, run manually in the SQL editor (n
 1. TypeScript strict, no `any`. Named exports everywhere except route screens (`export default function`, required by Expo Router).
 2. Pure logic goes in `src/lib/` with a colocated `*.test.ts`. Screens stay thin.
 3. Use `@expo/vector-icons`. No deprecated React Navigation imports.
-4. Library wrappers are the only importers of their library: `utils/haptics.ts` (expo-haptics), `utils/sounds.ts` (expo-audio), `lib/health/healthkit.ts`, `lib/purchases.ts`, `lib/sentry.ts`. Optional native modules are loaded with a guarded dynamic `import()` so old builds and Expo Go don't crash.
+4. Library wrappers are the only importers of their library: `utils/haptics.ts` (expo-haptics), `utils/sounds.ts` (expo-audio), `lib/health/healthkit.ts`, `lib/purchases.ts`, `lib/sentry.ts`, `lib/appleAuth.ts` (expo-apple-authentication, expo-crypto). Optional native modules are loaded with a guarded dynamic `import()` so old builds and Expo Go don't crash.
 5. Don't refactor the flare-up form's files onto shared components without asking (the user tuned them by hand).
 
 ## React Compiler gotchas

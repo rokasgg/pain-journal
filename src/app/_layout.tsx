@@ -20,6 +20,7 @@ import { usePremium, usePremiumLifecycle } from '@/hooks/usePremium';
 import { useProfile } from '@/hooks/useProfile';
 import { useSession } from '@/hooks/useSession';
 import { useSyncReminderNotifications } from '@/hooks/useSyncReminderNotifications';
+import { resolveAuthRedirect } from '@/lib/authRedirect';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { queryClient } from '@/lib/queryClient';
 import { initSentry, setSentryUser, wrapWithSentry } from '@/lib/sentry';
@@ -44,7 +45,7 @@ const MODAL_SHEET_ROUTES = new Set([
 ]);
 
 function RootLayoutNav() {
-  const { session, isLoading } = useSession();
+  const { session, isLoading, passwordRecovery } = useSession();
   const { profile, isLoading: profileLoading } = useProfile();
   const { isLoading: todayLoading } = useTodayCheckins();
   // Also a prefetch, like profile: gates know the entitlement before Home shows.
@@ -84,39 +85,36 @@ function RootLayoutNav() {
   // splash was built for.
   useEffect(() => {
     const isAuthenticated = !!session;
-    if (isAuthenticated && !wasAuthenticatedRef.current) {
+    // Verifying a reset code also signs in, but the user is only passing
+    // through to "New password": no 3 s splash for that.
+    if (isAuthenticated && !wasAuthenticatedRef.current && !passwordRecovery) {
       setMinTimeElapsed(false);
       const timeout = setTimeout(() => setMinTimeElapsed(true), MIN_SPLASH_MS);
       wasAuthenticatedRef.current = true;
       return () => clearTimeout(timeout);
     }
     wasAuthenticatedRef.current = isAuthenticated;
-  }, [session]);
+  }, [session, passwordRecovery]);
 
   useEffect(() => {
     if (isLoading || profileLoading) return;
 
     const isAuthenticated = !!session;
-    const inAuthGroup = segments[0] === '(auth)';
-    // Cast to string: expo-router's generated route types don't include this
-    // new top-level route yet (same workaround as other new routes elsewhere
-    // in this codebase, e.g. history/physio-visits.tsx).
-    const inOnboarding = (segments[0] as string) === 'onboarding';
     // profile is auto-created by the on_auth_user_created DB trigger, so once
     // authenticated it should exist; treat a still-missing row as "not
     // onboarded yet" rather than crashing the redirect logic.
     const needsOnboarding = isAuthenticated && !profile?.onboarding_completed;
 
-    if (!isAuthenticated && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (isAuthenticated && inAuthGroup) {
-      router.replace((needsOnboarding ? '/onboarding' : '/(tabs)') as Href);
-    } else if (needsOnboarding && !inOnboarding) {
-      router.replace('/onboarding' as Href);
-    } else if (!needsOnboarding && inOnboarding) {
-      router.replace('/(tabs)');
-    }
-  }, [session, isLoading, profile, profileLoading, segments, router]);
+    // All redirect rules live in lib/authRedirect.ts (tested). Cast: the
+    // generated route types don't list routes added since the last typegen.
+    const target = resolveAuthRedirect({
+      isAuthenticated,
+      segments: segments as readonly string[],
+      needsOnboarding,
+      passwordRecovery,
+    });
+    if (target) router.replace(target as Href);
+  }, [session, isLoading, profile, profileLoading, segments, router, passwordRecovery]);
 
   const showSplash = isLoading || profileLoading || todayLoading || premiumLoading || !minTimeElapsed;
 
@@ -212,6 +210,14 @@ function RootLayoutNav() {
         />
         {/* Settings sub-pages (src/app/settings/) are pushed pages with a
             "‹ Settings" back button, not modal sheets — the new settings design. */}
+        <Stack.Screen
+          name="settings/change-password"
+          options={{
+            headerShown: true,
+            title: t('screenTitles.changePassword'),
+            headerBackTitle: t('tabs.settings'),
+          }}
+        />
         <Stack.Screen
           name="settings/language"
           options={{

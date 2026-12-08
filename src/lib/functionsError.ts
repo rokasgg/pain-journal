@@ -22,6 +22,9 @@ export async function extractFunctionErrorMessage(error: unknown, fallback: stri
       }
       // 403 from _shared/consent.ts: the user switched AI insights off.
       if (body?.error_code === 'ai_disabled') return t('premium.aiDisabledError');
+      // delete-account for a Sign in with Apple account (nothing was deleted).
+      if (body?.error_code === 'apple_token_missing') return t('auth.errors.appleRelinkNeeded');
+      if (body?.error_code === 'apple_revoke_failed') return t('auth.errors.appleRevokeFailed');
       // Daily cap and input cap on the AI chat (chat-about-data).
       if (body?.error_code === 'ai_limit_reached') return t('chat.limitReached');
       if (body?.error_code === 'message_too_long') return t('chat.tooLong');

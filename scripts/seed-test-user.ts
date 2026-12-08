@@ -119,6 +119,7 @@ const USER_TABLES = [
   'reminder_settings',
   'subscriptions',
   'ai_usage',
+  'apple_tokens',
 ] as const;
 
 async function findUserId(email: string): Promise<string | null> {

@@ -42,6 +42,18 @@ export const registerSchema = z
 
 export type RegisterFormData = z.infer<typeof registerSchema>;
 
+export const newPasswordSchema = z
+  .object({
+    password: newPasswordField,
+    confirmPassword: z.string().min(1, 'validation.confirmPasswordRequired'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'validation.passwordsDoNotMatch',
+    path: ['confirmPassword'],
+  });
+
+export type NewPasswordFormData = z.infer<typeof newPasswordSchema>;
+
 export const forgotPasswordSchema = z.object({
   email: emailField,
 });

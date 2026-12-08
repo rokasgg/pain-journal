@@ -1,5 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+import {
+  appleUserIds,
+  AppleError,
+  createClientSecret,
+  readAppleConfig,
+  revokeRefreshToken,
+} from "../_shared/appleRevoke.ts";
+
 // Permanently deletes the calling user's account and all their data.
 // Required for App Store review (guideline 5.1.1(v): apps with account
 // creation must offer in-app account deletion).
@@ -8,6 +16,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // Authorization header) — never from the request body — and the deletion
 // itself uses the service-role key, which is available to edge functions as
 // SUPABASE_SERVICE_ROLE_KEY and never ships in the app.
+//
+// Accounts that sign in with Apple: Apple requires revoking the user's Apple
+// tokens when the account is deleted. apple-link stored the refresh token at
+// sign-in; it is revoked here BEFORE anything is deleted, so a failure leaves
+// the account intact and the user can retry. Needs the secrets APPLE_TEAM_ID,
+// APPLE_KEY_ID, APPLE_CLIENT_ID (the bundle ID) and APPLE_PRIVATE_KEY (the .p8
+// text). The user id still comes only from the session, never from the body.
 //
 // Rows are deleted table by table rather than relying on FK cascades: several
 // tables were created in the Supabase dashboard and their cascade setup isn't
@@ -32,6 +47,7 @@ const USER_TABLES = [
   "reminder_settings",
   "subscriptions",
   "ai_usage",
+  "apple_tokens",
 ] as const;
 
 const AVATAR_BUCKET = "avatars";
@@ -62,6 +78,41 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  const appleIds = appleUserIds(user.identities ?? []);
+  if (appleIds.length > 0) {
+    // The refresh token apple-link stored at sign-in. Never sent to the app.
+    const { data: tokenRow, error: tokenError } = await admin
+      .from("apple_tokens")
+      .select("refresh_token")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (tokenError) {
+      console.error("delete-account: reading the Apple token failed", tokenError.code);
+      return json({ error: "Could not finish with Apple.", error_code: "apple_revoke_failed" }, 500);
+    }
+    if (!tokenRow?.refresh_token) {
+      // Signed in with Apple before tokens were stored (or apple-link failed):
+      // signing out and in again with Apple stores one. Nothing is deleted.
+      return json({ error: "Apple sign-in must be refreshed.", error_code: "apple_token_missing" }, 409);
+    }
+
+    const config = readAppleConfig();
+    if (!config) {
+      // Fail closed and loudly rather than skip the revocation Apple requires.
+      console.error("delete-account: Apple secrets are not configured");
+      return json({ error: "Could not finish with Apple.", error_code: "apple_revoke_failed" }, 500);
+    }
+
+    try {
+      const clientSecret = await createClientSecret(config);
+      await revokeRefreshToken(tokenRow.refresh_token, config, clientSecret);
+    } catch (error) {
+      // Log the step and HTTP status only, never tokens or the key.
+      console.error("delete-account: Apple revoke failed", error instanceof AppleError ? error.message : "unknown");
+      return json({ error: "Could not finish with Apple.", error_code: "apple_revoke_failed" }, 502);
+    }
+  }
 
   // muscle_findings hang off physio_assessments. Delete them explicitly so
   // erasure doesn't depend on the FK being "on delete cascade".

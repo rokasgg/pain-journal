@@ -8,6 +8,7 @@ import { SettingsFieldRow } from '@/components/settings/SettingsFieldRow';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { useSession } from '@/hooks/useSession';
+import { isPrivateRelayEmail } from '@/lib/authProviders';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { editProfileSchema, type EditProfileFormData } from '@/lib/validations/profile';
@@ -139,7 +140,11 @@ export default function EditProfileScreen() {
                 />
               )}
             />
-            <SettingsFieldRow label={t('editProfile.emailLabel')} value={email} readOnly />
+            <SettingsFieldRow
+              label={t('editProfile.emailLabel')}
+              value={isPrivateRelayEmail(email) ? t('settings.appleHiddenEmail') : email}
+              readOnly
+            />
           </SettingsSection>
           {errors.name?.message && (
             <Text className="px-1 text-sm text-red-600 dark:text-red-500">{t(errors.name.message)}</Text>

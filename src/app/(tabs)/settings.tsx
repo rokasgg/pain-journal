@@ -15,6 +15,7 @@ import { usePremium } from '@/hooks/usePremium';
 import { paywallHref } from '@/hooks/usePremiumAction';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useSession } from '@/hooks/useSession';
+import { hasPasswordLogin, isPrivateRelayEmail } from '@/lib/authProviders';
 import { formatShortDate } from '@/lib/dates';
 import { requestHealthAccess } from '@/lib/health/healthkit';
 import { useTranslation } from '@/lib/i18n/useTranslation';
@@ -54,7 +55,6 @@ export default function SettingsScreen() {
   const setHealthEnabled = useHealthStore((s) => s.setEnabled);
   const locale = useLocaleStore((s) => s.locale);
   const updateProfileMutation = useUpdateProfile();
-  const resetPassword = useAuthStore((state) => state.resetPassword);
   const signOut = useAuthStore((state) => state.signOut);
   const deleteAccount = useAuthStore((state) => state.deleteAccount);
   const premium = usePremium();
@@ -71,6 +71,8 @@ export default function SettingsScreen() {
 
   const name = (user?.user_metadata?.name as string | undefined) ?? t('common.anonymous');
   const email = user?.email ?? '';
+  // "Hide my email" gives the app a long forwarding address: don't show it.
+  const displayEmail = isPrivateRelayEmail(email) ? t('settings.appleHiddenEmail') : email;
   const version = Constants.expoConfig?.version ?? '';
 
   const switchColors = {
@@ -126,14 +128,8 @@ export default function SettingsScreen() {
     if (!opened) Linking.openURL('https://apps.apple.com/account/subscriptions');
   };
 
-  const handleChangePassword = async () => {
-    if (!email) return;
-    const { error } = await resetPassword(email);
-    if (error) {
-      toast.error(error);
-      return;
-    }
-    toast.success(t('auth.passwordResetEmailSent'));
+  const handleChangePassword = () => {
+    router.push('/settings/change-password' as Href);
   };
 
   const handleConfirmSignOut = async () => {
@@ -182,7 +178,7 @@ export default function SettingsScreen() {
               {name}
             </Text>
             <Text className="text-base text-gray" numberOfLines={1}>
-              {email}
+              {displayEmail}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.gray} />
@@ -304,7 +300,10 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title={t('settings.account')}>
-          <SettingsRow icon="lock-closed-outline" title={t('settings.changePassword')} onPress={handleChangePassword} />
+          {/* An Apple-only account has no password to change. */}
+          {hasPasswordLogin(user) && (
+            <SettingsRow icon="lock-closed-outline" title={t('settings.changePassword')} onPress={handleChangePassword} />
+          )}
           <SettingsRow
             icon="log-out-outline"
             title={t('settings.signOut')}

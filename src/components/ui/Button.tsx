@@ -48,7 +48,7 @@ export function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       // Dimmed via style, not a className swap (NativeWind remount gotcha).
       style={{ opacity: disabled ? 0.5 : 1 }}
-      className={`items-center justify-center rounded-lg px-4 py-3 ${styles.container} ${className ?? ''}`}
+      className={`min-h-12 items-center justify-center rounded-lg px-4 py-3 ${styles.container} ${className ?? ''}`}
       {...props}>
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? colors.white : colors.primary} />

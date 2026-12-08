@@ -1,10 +1,15 @@
-import type { Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { supabase } from '@/lib/supabase';
 
 export const sessionQueryKey = ['session'] as const;
+// true between "reset code verified" and "new password saved". Verifying a
+// recovery code signs the user in, so this is what tells the root layout's
+// guard to show "New password" instead of Home. Memory only (not persisted):
+// if the app is killed in between, the user is simply signed in.
+export const passwordRecoveryQueryKey = ['passwordRecovery'] as const;
 
 async function fetchSession(): Promise<Session | null> {
   const { data } = await supabase.auth.getSession();
@@ -18,12 +23,12 @@ async function fetchSession(): Promise<Session | null> {
 let listenerRefCount = 0;
 let unsubscribe: (() => void) | null = null;
 
-function subscribeAuthListener(onChange: (session: Session | null) => void) {
+function subscribeAuthListener(onChange: (event: AuthChangeEvent, session: Session | null) => void) {
   listenerRefCount += 1;
 
   if (!unsubscribe) {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      onChange(session);
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      onChange(event, session);
     });
     unsubscribe = () => data.subscription.unsubscribe();
   }
@@ -49,8 +54,24 @@ export function useSession() {
     staleTime: Infinity,
   });
 
+  const { data: passwordRecovery } = useQuery({
+    queryKey: passwordRecoveryQueryKey,
+    queryFn: () => false,
+    initialData: false,
+    // Written only by the auth listener below.
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+
   useEffect(() => {
-    return subscribeAuthListener((newSession) => {
+    return subscribeAuthListener((event, newSession) => {
+      // The flag goes first so both land in the same render.
+      if (event === 'PASSWORD_RECOVERY') {
+        queryClient.setQueryData(passwordRecoveryQueryKey, true);
+      } else if (event === 'USER_UPDATED' || event === 'SIGNED_OUT') {
+        // USER_UPDATED = the new password was saved (updateUser).
+        queryClient.setQueryData(passwordRecoveryQueryKey, false);
+      }
       queryClient.setQueryData(sessionQueryKey, newSession);
     });
   }, [queryClient]);
@@ -59,5 +80,6 @@ export function useSession() {
     session: session ?? null,
     user: session?.user ?? null,
     isLoading,
+    passwordRecovery,
   };
 }

@@ -10,6 +10,7 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.rokas.oakwise",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -49,6 +50,7 @@
       "expo-notifications",
       "expo-sharing",
       "expo-image",
+      "expo-apple-authentication",
       "expo-web-browser",
       [
         "@kingstinct/react-native-healthkit",

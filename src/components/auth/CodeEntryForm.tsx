@@ -15,7 +15,11 @@ import { toast } from '@/utils/toast';
 interface CodeEntryFormProps {
   email: string;
   purpose: OtpPurpose;
-  onChangeEmail: () => void;
+  // Omit when the email can't be changed (Settings → Change password).
+  onChangeEmail?: () => void;
+  // The email is the signed-in user's own, so there's no account to hide:
+  // use the plain "we sent a code" wording for a reset code.
+  ownEmail?: boolean;
   // Sign-up only: the email may already have an account (Supabase then sends
   // no code and the app doesn't say so), so offer the way to log in.
   onLogin?: () => void;
@@ -28,7 +32,7 @@ interface CodeEntryFormProps {
 // own once all digits are in (typed, pasted or autofilled by iOS from Mail).
 // A wrong/expired code shows under the field rather than in a toast: toasts are
 // tap-to-dismiss dialogs and would get in the way of retyping.
-export function CodeEntryForm({ email, purpose, onChangeEmail, onLogin, onVerified }: CodeEntryFormProps) {
+export function CodeEntryForm({ email, purpose, onChangeEmail, ownEmail, onLogin, onVerified }: CodeEntryFormProps) {
   const { t } = useTranslation();
   const verifyCode = useAuthStore((state) => state.verifyCode);
   const resendCode = useAuthStore((state) => state.resendCode);
@@ -99,13 +103,15 @@ export function CodeEntryForm({ email, purpose, onChangeEmail, onLogin, onVerifi
   };
 
   const fieldError = errors.code?.message ? t(errors.code.message) : undefined;
+  // Reset: never confirm that an account exists for this email.
+  const subtitle = t(purpose === 'recovery' && !ownEmail ? 'auth.verifySubtitleRecovery' : 'auth.verifySubtitle', {
+    email,
+  });
 
   return (
     <View className="gap-4">
       <Text className="text-center text-title text-primary dark:text-primaryDark">{t('auth.verifyTitle')}</Text>
-      <Text className="text-center text-body text-strongGray dark:text-gray">
-        {t('auth.verifySubtitle', { email })}
-      </Text>
+      <Text className="text-center text-body text-strongGray dark:text-gray">{subtitle}</Text>
 
       <Controller
         control={control}
@@ -128,7 +134,7 @@ export function CodeEntryForm({ email, purpose, onChangeEmail, onLogin, onVerifi
             autoComplete="one-time-code"
             autoFocus
             editable={!isVerifying}
-            accessibilityHint={t('auth.verifySubtitle', { email })}
+            accessibilityHint={subtitle}
             inputClassName="text-center text-title tracking-widest"
             error={verifyError ?? fieldError}
           />
@@ -157,9 +163,11 @@ export function CodeEntryForm({ email, purpose, onChangeEmail, onLogin, onVerifi
         </Text>
       </Pressable>
 
-      <Pressable onPress={onChangeEmail} accessibilityRole="button" className="items-center py-2">
-        <Text className="text-body text-black dark:text-white">{t('auth.changeEmail')}</Text>
-      </Pressable>
+      {onChangeEmail && (
+        <Pressable onPress={onChangeEmail} accessibilityRole="button" className="items-center py-2">
+          <Text className="text-body text-black dark:text-white">{t('auth.changeEmail')}</Text>
+        </Pressable>
+      )}
 
       {onLogin && (
         <Pressable onPress={onLogin} accessibilityRole="button" className="items-center py-2">
