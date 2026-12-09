@@ -82,3 +82,6 @@ Read this when working on the Settings tab, its sub-pages, reminders, avatars or
 
   All settings sub-pages are now in this design.
 - `expo-notifications` is registered as an Expo config plugin in `app.json` alongside `@react-native-community/datetimepicker`.
+
+## Local data after sign-out
+- On `SIGNED_OUT` (sign-out and account deletion) `useSession()` calls `clearUserData()` (`src/store/clearUserData.ts`): it removes every cached query except `session`/`passwordRecovery` and resets the persisted per-user stores (wrap, health, training, physio notes). Theme, language, haptics, sounds and the per-user-keyed journey store stay. A new persisted store that holds user data must be added to `clearUserData`.

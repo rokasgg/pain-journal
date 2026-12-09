@@ -1,5 +1,7 @@
 import * as Sentry from '@sentry/react-native';
 
+import { scrubEvent } from '@/lib/sentryScrub';
+
 // Crash and error reporting. Missing DSN = disabled (the app must always boot
 // without a .env file, same as supabase.ts and purchases.ts).
 //
@@ -10,24 +12,6 @@ import * as Sentry from '@sentry/react-native';
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
 export const sentryEnabled = !!dsn && !__DEV__;
-
-function scrubEvent<T extends Sentry.ErrorEvent>(event: T): T {
-  // Breadcrumbs can contain console output, navigation params and fetch URLs
-  // (which include Supabase query filters with dates and ids).
-  event.breadcrumbs = (event.breadcrumbs ?? [])
-    .filter((b) => b.category !== 'console')
-    .map((b) => ({ ...b, message: undefined, data: undefined }));
-  if (event.request) {
-    delete event.request.data;
-    delete event.request.cookies;
-    delete event.request.query_string;
-    delete event.request.headers;
-  }
-  if (event.user) {
-    event.user = { id: event.user.id };
-  }
-  return event;
-}
 
 export function initSentry(): void {
   if (!sentryEnabled) return;

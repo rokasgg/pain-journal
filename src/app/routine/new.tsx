@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { RoutinePhotosPicker } from '@/components/routine/RoutinePhotosPicker';
@@ -12,7 +12,7 @@ import { formatCheckinDate } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { usePendingRoutineDraftStore } from '@/store/usePendingRoutineDraftStore';
-import type { RoutinePhoto } from '@/utils/image';
+import { discardPhotos, type RoutinePhoto } from '@/utils/image';
 import { toast } from '@/utils/toast';
 import { PremiumScreen } from '@/components/premium/PremiumScreen';
 
@@ -37,6 +37,13 @@ function NewRoutineScreenContent() {
   // Exercise-sheet photos: kept only in this screen's state, sent once.
   const [photos, setPhotos] = useState<RoutinePhoto[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+
+  // Photos are never stored: delete the cached files when the screen closes.
+  const photosRef = useRef(photos);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  useEffect(() => () => discardPhotos(photosRef.current), []);
 
   const canGenerate =
     source === 'physio_visit'
@@ -63,6 +70,10 @@ function NewRoutineScreenContent() {
       toast.error(error ?? t('routine.generateFailed'));
       return;
     }
+
+    // Read once: the files are no longer needed.
+    discardPhotos(photos);
+    setPhotos([]);
 
     setDraft({
       title: draft.title,

@@ -1,4 +1,5 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
 import { t } from '@/lib/i18n/useTranslation';
@@ -15,6 +16,8 @@ const ROUTINE_PHOTO_MAX_EDGE = 1600;
 export interface RoutinePhoto {
   uri: string;
   base64: string;
+  /** The camera / library original, kept so it can be deleted too. */
+  originalUri: string;
 }
 
 async function shrinkPhoto(asset: ImagePicker.ImagePickerAsset): Promise<RoutinePhoto | null> {
@@ -26,7 +29,7 @@ async function shrinkPhoto(asset: ImagePicker.ImagePickerAsset): Promise<Routine
   }
   const image = await context.renderAsync();
   const result = await image.saveAsync({ base64: true, compress: 0.7, format: SaveFormat.JPEG });
-  return result.base64 ? { uri: result.uri, base64: result.base64 } : null;
+  return result.base64 ? { uri: result.uri, base64: result.base64, originalUri: asset.uri } : null;
 }
 
 // Takes one photo with the camera, or picks up to `remaining` from the
@@ -59,5 +62,18 @@ export async function pickExercisePhotos(from: 'camera' | 'library', remaining: 
   } catch {
     toast.error(t('image.processFailed'));
     return [];
+  }
+}
+
+// The camera original and the resized JPEG both sit in the app cache. Photos
+// are "never stored", so delete them as soon as they are no longer needed.
+export function discardPhotos(photos: RoutinePhoto[]): void {
+  for (const uri of new Set(photos.flatMap((photo) => [photo.uri, photo.originalUri]))) {
+    try {
+      const file = new File(uri);
+      if (file.exists) file.delete();
+    } catch {
+      // Best effort: the OS clears the cache eventually.
+    }
   }
 }

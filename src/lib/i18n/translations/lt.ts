@@ -985,6 +985,10 @@ export const lt: typeof en = {
     title: 'Kažkas nutiko ne taip.',
     tryAgain: 'Bandyti dar kartą',
   },
+  profileLoadError: {
+    title: 'Nepavyko įkelti paskyros',
+    body: 'Patikrinkite ryšį ir bandykite dar kartą. Jūsų duomenys saugūs.',
+  },
   symptoms: {
     tingling: 'Dilgčiojimas',
     numbness: 'Tirpimas',

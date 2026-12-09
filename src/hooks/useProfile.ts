@@ -8,7 +8,7 @@ import type { Profile, ProfileUpdate } from '@/types/database.types';
 export function useProfile() {
   const { user } = useSession();
 
-  const { data: profile, isLoading } = useQuery({
+  const { data: profile, isLoading, isError, refetch } = useQuery({
     queryKey: ['profile', user?.id],
     queryFn: async (): Promise<Profile | null> => {
       if (!user) return null;
@@ -20,7 +20,8 @@ export function useProfile() {
     staleTime: 60_000,
   });
 
-  return { profile: profile ?? null, isLoading };
+  // isError: the load failed (offline, server). That is not the same as "no profile yet".
+  return { profile: profile ?? null, isLoading, isError, refetch };
 }
 
 export function useUpdateProfile() {

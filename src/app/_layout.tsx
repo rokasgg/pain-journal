@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppSplashScreen } from '@/components/AppSplashScreen';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ProfileLoadError } from '@/components/ProfileLoadError';
 import { HeaderBackButton } from '@/components/ui/HeaderBackButton';
 import { TrainingCelebrationHost } from '@/components/oak/TrainingCelebrationHost';
 import { WateringCelebrationHost } from '@/components/WateringCelebrationHost';
@@ -46,7 +47,7 @@ const MODAL_SHEET_ROUTES = new Set([
 
 function RootLayoutNav() {
   const { session, isLoading, passwordRecovery } = useSession();
-  const { profile, isLoading: profileLoading } = useProfile();
+  const { profile, isLoading: profileLoading, isError: profileFailed, refetch: refetchProfile } = useProfile();
   const { isLoading: todayLoading } = useTodayCheckins();
   // Also a prefetch, like profile: gates know the entitlement before Home shows.
   const { isLoading: premiumLoading } = usePremium();
@@ -100,7 +101,10 @@ function RootLayoutNav() {
   // profile is auto-created by the on_auth_user_created DB trigger, so once
   // authenticated it should exist; treat a still-missing row as "not
   // onboarded yet" rather than crashing the redirect logic.
-  const needsOnboarding = isAuthenticated && !profile?.onboarding_completed;
+  // A failed load (offline cold start) is not "not onboarded": finishing
+  // onboarding would overwrite the real profile, consent flag included.
+  const profileLoadFailed = isAuthenticated && profileFailed && !profile;
+  const needsOnboarding = isAuthenticated && !profileLoadFailed && !profile?.onboarding_completed;
 
   // All redirect rules live in lib/authRedirect.ts (tested). Cast: the
   // generated route types don't list routes added since the last typegen.
@@ -123,6 +127,10 @@ function RootLayoutNav() {
 
   if (showSplash) {
     return <AppSplashScreen />;
+  }
+
+  if (profileLoadFailed) {
+    return <ProfileLoadError onRetry={() => void refetchProfile()} />;
   }
 
   return (

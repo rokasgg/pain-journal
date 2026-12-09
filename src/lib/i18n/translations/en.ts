@@ -979,6 +979,10 @@ export const en = {
     title: 'Something went wrong.',
     tryAgain: 'Try again',
   },
+  profileLoadError: {
+    title: 'Couldn’t load your account',
+    body: 'Check your connection and try again. Your data is safe.',
+  },
   symptoms: {
     tingling: 'Tingling',
     numbness: 'Numbness',

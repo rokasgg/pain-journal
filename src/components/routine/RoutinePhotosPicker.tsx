@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { haptics } from '@/utils/haptics';
-import { MAX_ROUTINE_PHOTOS, pickExercisePhotos, type RoutinePhoto } from '@/utils/image';
+import { discardPhotos, MAX_ROUTINE_PHOTOS, pickExercisePhotos, type RoutinePhoto } from '@/utils/image';
 
 export interface RoutinePhotosPickerProps {
   photos: RoutinePhoto[];
@@ -33,6 +33,7 @@ export function RoutinePhotosPicker({ photos, onChange }: RoutinePhotosPickerPro
 
   const remove = (uri: string) => {
     haptics.tick();
+    discardPhotos(photos.filter((photo) => photo.uri === uri));
     onChange(photos.filter((photo) => photo.uri !== uri));
   };
 

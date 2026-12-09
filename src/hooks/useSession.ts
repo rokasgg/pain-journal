@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { supabase } from '@/lib/supabase';
+import { clearUserData } from '@/store/clearUserData';
 
 export const sessionQueryKey = ['session'] as const;
 // true between "reset code verified" and "new password saved". Verifying a
@@ -73,6 +74,9 @@ export function useSession() {
         queryClient.setQueryData(passwordRecoveryQueryKey, false);
       }
       queryClient.setQueryData(sessionQueryKey, newSession);
+      // Signed out (or the account was deleted): nothing of this user may
+      // stay on the phone for the next one.
+      if (event === 'SIGNED_OUT') clearUserData(queryClient);
     });
   }, [queryClient]);
 
