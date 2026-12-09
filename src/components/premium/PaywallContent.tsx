@@ -240,13 +240,17 @@ export function PaywallContent({
         </View>
 
         {hasTrial && trialDays !== null && <TrialTimeline days={trialDays} />}
+      </ScrollView>
 
+      {/* The plans and the CTA stay pinned to the bottom of the screen so the prices are always
+          visible; only the content above scrolls. */}
+      <View className="gap-3 px-5 pt-3" style={{ paddingBottom: insets.bottom + 8 }}>
         {packages === null ? (
-          <ActivityIndicator className="mt-3.5" color={colors.primary} />
+          <ActivityIndicator color={colors.primary} />
         ) : packages.length === 0 ? (
-          <Text className="mt-3.5 text-center text-label text-inkSecondary dark:text-gray">{t('premium.paywall.unavailable')}</Text>
+          <Text className="text-center text-label text-inkSecondary dark:text-gray">{t('premium.paywall.unavailable')}</Text>
         ) : (
-          <View className="mt-3.5 flex-row gap-2.5">
+          <View className="flex-row gap-2.5">
             {packages.map((pkg) => {
               const isSelected = pkg.identifier === selectedId;
               const isAnnual = pkg.packageType === 'ANNUAL';
@@ -284,10 +288,6 @@ export function PaywallContent({
             })}
           </View>
         )}
-      </ScrollView>
-
-      {/* The CTA stays pinned to the bottom of the screen; only the content above scrolls. */}
-      <View className="gap-3 px-5 pt-3" style={{ paddingBottom: insets.bottom + 8 }}>
         <Pressable
           accessibilityRole="button"
           disabled={!selected || locked}

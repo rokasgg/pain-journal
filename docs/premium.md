@@ -50,3 +50,5 @@ Read this when working on Premium gates, the paywall, RevenueCat or subscription
   - `supabase secrets set REVENUECAT_WEBHOOK_SECRET=… REVENUECAT_SECRET_KEY=…`
   - Redeploy the five AI functions, plus `delete-account` and `revenuecat-webhook`.
 - **Not built yet:** a "Try Premium" CTA on the journey's "✨ New" cards for features that are also Premium, and Android (Play Billing via RevenueCat).
+- **Paywall layout:** the hero, benefits and trial timeline scroll; the **plan cards, the Continue button, terms and links are pinned at the bottom**, so the prices are always visible (the cards used to sit in the scroll area and got cut off by the footer on normal iPhones).
+
