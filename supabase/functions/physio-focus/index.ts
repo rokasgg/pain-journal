@@ -2,6 +2,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@^0.68";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createAdminClient, requirePremium } from "../_shared/entitlement.ts";
 import { aiUnavailable, requireAiConsent } from "../_shared/consent.ts";
+import { recordAiUsage, reserveAiCall } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,6 +89,11 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  // Reserve a call before the (billed) Claude request; refunded below if it fails.
+  const admin = createAdminClient();
+  const quota = await reserveAiCall(admin, user.id, "physio-focus", corsHeaders);
+  if (!quota.ok) return quota.response;
+
   const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
 
   let response: Anthropic.Message;
@@ -100,8 +106,12 @@ Deno.serve(async (req: Request) => {
     messages: [{ role: "user", content: JSON.stringify({ assessments }) }],
   });
   } catch (apiError) {
+    await recordAiUsage(admin, user.id, "physio-focus", null, { refund: true });
     return aiUnavailable("physio-focus", apiError, corsHeaders);
   }
+
+  // Tokens are counted either way; a refusal gives the reserved call back.
+  await recordAiUsage(admin, user.id, "physio-focus", response.usage, { refund: response.stop_reason === "refusal" });
 
   if (response.stop_reason === "refusal") {
     return new Response(JSON.stringify({ error: "Summary was declined. Please try again later." }), {

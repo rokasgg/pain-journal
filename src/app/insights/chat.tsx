@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -229,17 +229,17 @@ function RedFlagView({ reply }: { reply: ChatRedFlag }) {
   );
 }
 
-// `?q=…` (from the Insights card's example chips) is sent as the first message.
+// `?q=…` only pre-fills the input: a deep link must never send a (billed)
+// message without a tap.
 function ChatScreenContent() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { q } = useLocalSearchParams<{ q?: string }>();
-  const sentInitialRef = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
   const [period, setPeriod] = useState<ChatPeriod>(DEFAULT_CHAT_PERIOD);
   const [isPeriodSheetOpen, setIsPeriodSheetOpen] = useState(false);
   const [items, setItems] = useState<ChatItem[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => (typeof q === 'string' ? q.slice(0, MAX_CHAT_MESSAGE_CHARS) : ''));
   const [remaining, setRemaining] = useState<number | null>(null);
   const chatMutation = useChatAboutData(period);
 
@@ -268,13 +268,6 @@ function ChatScreenContent() {
     setItems((prev) => [...prev, { role: 'assistant', question, period, result: { reply, comparisons } }]);
     scrollToEnd();
   };
-
-  useEffect(() => {
-    if (!q || sentInitialRef.current) return;
-    sentInitialRef.current = true;
-    void sendMessage(q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
-  }, [q]);
 
   const isEmpty = items.length === 0;
   const lastAssistantIndex = items.map((i) => i.role).lastIndexOf('assistant');

@@ -9,19 +9,53 @@ export const CHAT_DAILY_MESSAGES = 30;
 // Second guard: a few very long conversations can't run up the bill either.
 export const CHAT_DAILY_TOKENS = 400_000;
 
+// Per-feature daily caps for the one-shot AI functions (the chat keeps its own
+// constants above). Generous for real use, tight enough that a script looping
+// over an Opus call can't run up the bill.
+export const AI_FEATURE_LIMITS = {
+  "analyze-patterns": { messages: 10, tokens: 300_000 },
+  "physio-summary": { messages: 10, tokens: 300_000 },
+  "physio-focus": { messages: 20, tokens: 300_000 },
+  "generate-routine": { messages: 15, tokens: 400_000 },
+} as const;
+
+export type AiFeature = keyof typeof AI_FEATURE_LIMITS;
+
 export type UsageCheck = { ok: true; remaining: number } | { ok: false; response: Response };
 
 /** `admin` must be a service-role client (only it can call the RPCs). */
-export async function consumeChatMessage(
+export function consumeChatMessage(
   admin: SupabaseClient,
   userId: string,
   corsHeaders: Record<string, string>,
 ): Promise<UsageCheck> {
+  return consumeAiMessage(admin, userId, CHAT_FEATURE, CHAT_DAILY_MESSAGES, CHAT_DAILY_TOKENS, corsHeaders);
+}
+
+/** Reserve one call of a one-shot AI function BEFORE the Claude call. */
+export function reserveAiCall(
+  admin: SupabaseClient,
+  userId: string,
+  feature: AiFeature,
+  corsHeaders: Record<string, string>,
+): Promise<UsageCheck> {
+  const limits = AI_FEATURE_LIMITS[feature];
+  return consumeAiMessage(admin, userId, feature, limits.messages, limits.tokens, corsHeaders);
+}
+
+async function consumeAiMessage(
+  admin: SupabaseClient,
+  userId: string,
+  feature: string,
+  maxMessages: number,
+  maxTokens: number,
+  corsHeaders: Record<string, string>,
+): Promise<UsageCheck> {
   const { data, error } = await admin.rpc("consume_ai_message", {
     p_user: userId,
-    p_feature: CHAT_FEATURE,
-    p_max_messages: CHAT_DAILY_MESSAGES,
-    p_max_tokens: CHAT_DAILY_TOKENS,
+    p_feature: feature,
+    p_max_messages: maxMessages,
+    p_max_tokens: maxTokens,
   });
 
   if (error) {
@@ -46,7 +80,7 @@ export async function consumeChatMessage(
     };
   }
 
-  return { ok: true, remaining: Math.max(0, CHAT_DAILY_MESSAGES - data) };
+  return { ok: true, remaining: Math.max(0, maxMessages - data) };
 }
 
 export interface CallUsage {
@@ -56,10 +90,20 @@ export interface CallUsage {
   cache_creation_input_tokens?: number | null;
 }
 
-/** Best-effort: logs and never throws. */
-export async function recordChatUsage(
+export function recordChatUsage(
   admin: SupabaseClient,
   userId: string,
+  usage: CallUsage | null,
+  options: { refund: boolean },
+): Promise<void> {
+  return recordAiUsage(admin, userId, CHAT_FEATURE, usage, options);
+}
+
+/** Best-effort: logs and never throws. `refund` gives the reserved call back. */
+export async function recordAiUsage(
+  admin: SupabaseClient,
+  userId: string,
+  feature: string,
   usage: CallUsage | null,
   { refund }: { refund: boolean },
 ): Promise<void> {
@@ -69,7 +113,7 @@ export async function recordChatUsage(
   try {
     const { error } = await admin.rpc("record_ai_usage", {
       p_user: userId,
-      p_feature: CHAT_FEATURE,
+      p_feature: feature,
       p_input: input,
       p_output: output,
       p_refund: refund,

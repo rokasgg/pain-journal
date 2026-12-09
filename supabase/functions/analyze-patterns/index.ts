@@ -2,6 +2,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@^0.68";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createAdminClient, requirePremium } from "../_shared/entitlement.ts";
 import { aiUnavailable, requireAiConsent } from "../_shared/consent.ts";
+import { recordAiUsage, reserveAiCall } from "../_shared/aiUsage.ts";
 
 import { ABOUT_PROFILE_COLUMNS, ABOUT_PROMPT, buildAbout, TODAYS_STRESS_SELECT } from "../_shared/about.ts";
 
@@ -124,6 +125,11 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  // Reserve a call before the (billed) Claude request; refunded below if it fails.
+  const admin = createAdminClient();
+  const quota = await reserveAiCall(admin, user.id, "analyze-patterns", corsHeaders);
+  if (!quota.ok) return quota.response;
+
   const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
 
   let response: Anthropic.Message;
@@ -136,8 +142,12 @@ Deno.serve(async (req: Request) => {
     messages: [{ role: "user", content: JSON.stringify({ about: buildAbout(profile as Record<string, unknown> | null), checkins, flareUps }) }],
   });
   } catch (apiError) {
+    await recordAiUsage(admin, user.id, "analyze-patterns", null, { refund: true });
     return aiUnavailable("analyze-patterns", apiError, corsHeaders);
   }
+
+  // Tokens are counted either way; a refusal gives the reserved call back.
+  await recordAiUsage(admin, user.id, "analyze-patterns", response.usage, { refund: response.stop_reason === "refusal" });
 
   if (response.stop_reason === "refusal") {
     return new Response(JSON.stringify({ error: "Analysis was declined. Please try again later." }), {
