@@ -6,4 +6,4 @@ export const FEEDBACK_EMAIL = '';
 // auto-renewing subscriptions). Terms default to Apple's standard EULA;
 // the privacy policy must be hosted before release (launch blocker).
 export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
-export const PRIVACY_POLICY_URL = '';
+export const PRIVACY_POLICY_URL = 'https://oakwise.eu/privacy/';

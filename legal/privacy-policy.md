@@ -14,9 +14,9 @@ Oakwise ("the app", "we") helps you track pain and recovery with short daily che
 
 The controller of your data is:
 
-**[FULL NAME OR COMPANY NAME]**
-[STREET ADDRESS, CITY, COUNTRY]
-Contact: [PRIVACY CONTACT EMAIL]
+**Rokas Gegzna**
+Linkmenu 19, Vilnius, Lietuva
+Contact: ro.gegzna@gmail.com
 
 ## 2. What we collect
 
@@ -68,7 +68,7 @@ AI results describe patterns in your own data ("this came before"). They never d
 
 We use these service providers (processors) to run the app. They handle data only on our instructions:
 
-- **Supabase**: database, authentication, file storage and server functions. Region: [CONFIRM YOUR SUPABASE REGION, E.G. EU].
+- **Supabase**: database, authentication, file storage and server functions. Region: Frankfurt, Germany (EU).
 - **Anthropic**: AI processing, only when you use AI insights (see section 4). Based in the United States.
 - **RevenueCat**: subscription status and purchase management.
 - **Apple**: Sign in with Apple, payment processing, and TestFlight/App Store distribution.
@@ -97,7 +97,7 @@ Under GDPR you have the right to:
 - receive your data in a portable format
 - withdraw your consent at any time, without affecting what was done before (for example, turn off AI insights in Settings)
 
-To use a right that the app doesn't cover, write to [PRIVACY CONTACT EMAIL]. We will reply within one month.
+To use a right that the app doesn't cover, write to ro.gegzna@gmail.com. We will reply within one month.
 
 You can also complain to your data protection authority. In Lithuania that is the State Data Protection Inspectorate (Valstybinė duomenų apsaugos inspekcija, vdai.lrv.lt).
 
@@ -119,4 +119,4 @@ If we change this policy in a way that matters, we'll update the date above and 
 
 ## 13. Contact
 
-Questions about privacy: [PRIVACY CONTACT EMAIL]
+Questions about privacy: ro.gegzna@gmail.com
