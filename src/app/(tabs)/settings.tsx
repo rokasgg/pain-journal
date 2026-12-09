@@ -348,6 +348,7 @@ export default function SettingsScreen() {
         confirmLabel={t('settings.deleteAccountConfirm')}
         confirmPhrase="DELETE"
         isLoading={isDeleting}
+        extraAction={premium.isPremium ? { label: t('settings.deleteAccountManageSubscription'), onPress: handlePremiumPress } : undefined}
         variant="destructive"
         onConfirm={handleConfirmDelete}
         onCancel={() => setIsDeleteModalVisible(false)}

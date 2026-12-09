@@ -920,6 +920,7 @@ export const en = {
     deleteAccountConfirmTitle: 'Delete your account?',
     deleteAccountConfirmMessage: 'This permanently deletes your account and everything you’ve logged: check-ins, flare-ups, routines and physio visits. This can’t be undone. If you have Premium, cancel it in your Apple ID settings too: deleting the account doesn’t stop the subscription.',
     deleteAccountConfirm: 'Delete forever',
+    deleteAccountManageSubscription: 'Manage subscription',
     accountDeleted: 'Your account has been deleted.',
     sendFeedback: 'Send feedback',
     version: 'Oakwise · Version {{version}}',

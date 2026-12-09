@@ -924,6 +924,7 @@ export const lt: typeof en = {
     deleteAccount: 'Ištrinti paskyrą',
     deleteAccountConfirmTitle: 'Ištrinti paskyrą?',
     deleteAccountConfirmMessage: 'Bus visam laikui ištrinta jūsų paskyra ir viskas, ką užregistravote: įrašai, paūmėjimai, treniruotės ir vizitai pas kineziterapeutą. To atšaukti negalima. Jei turite Premium, atšaukite ją ir Apple ID nustatymuose: paskyros ištrynimas prenumeratos nesustabdo.',
+    deleteAccountManageSubscription: 'Tvarkyti prenumeratą',
     deleteAccountConfirm: 'Ištrinti visam laikui',
     accountDeleted: 'Jūsų paskyra ištrinta.',
     sendFeedback: 'Siųsti atsiliepimą',

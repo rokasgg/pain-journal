@@ -21,6 +21,8 @@ export interface ConfirmModalProps {
   confirmPhrase?: string;
   /** Two-option mode only: the confirm action is running. Shows a spinner on it and locks the sheet. */
   isLoading?: boolean;
+  /** Two-option mode only: an extra neutral action shown above the confirm one (e.g. "Manage subscription"). */
+  extraAction?: { label: string; onPress: () => void };
 }
 
 // Confirmation / informative dialog, rendered as the app's bottom option
@@ -40,6 +42,7 @@ export function ConfirmModal({
   variant = 'default',
   confirmPhrase,
   isLoading = false,
+  extraAction,
 }: ConfirmModalProps) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
@@ -80,6 +83,9 @@ export function ConfirmModal({
       title={title}
       message={message}
       options={[
+        ...(extraAction
+          ? [{ label: extraAction.label, onPress: isLoading ? () => {} : extraAction.onPress, disabled: isLoading }]
+          : []),
         {
           label: confirmLabel ?? t('common.done'),
           // The caller closes the sheet itself when the action finishes, so the
