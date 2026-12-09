@@ -308,6 +308,7 @@ export default function OnboardingScreen() {
           // The ✕ is "Not now": skipping the trial finishes onboarding.
           onClose={handleFinish}
           closeLabel={t('premium.onboarding.notNow')}
+          showCloseText
           // No toast here: Home opens the welcome guide's real <Modal> right
           // after the fade, which would bury the in-tree toast overlay.
           onActivated={() => {

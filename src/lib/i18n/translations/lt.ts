@@ -1553,7 +1553,7 @@ export const lt: typeof en = {
         todayTitle: 'Šiandien',
         todayBody: 'Visa prieiga',
         remindTitle: '{{day}} diena',
-        remindBody: 'Priminsime',
+        remindBody: 'Netrukus baigiasi nemokamas laikotarpis',
         startTitle: '{{days}} diena',
         startBody: 'Prasideda planas',
       },

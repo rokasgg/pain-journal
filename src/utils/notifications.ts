@@ -89,10 +89,10 @@ const TRIAL_ENDING_ID = 'trial-ending';
 const TRIAL_REMINDER_LEAD_MS = 2 * 24 * 60 * 60 * 1000;
 
 /**
- * The paywall's trial timeline promises a reminder on day 5, so schedule a
- * one-off notification 2 days before the trial converts. Asks for permission
- * (the user just agreed to that promise); does nothing if it's denied or the
- * moment has passed. Never throws.
+ * Best-effort heads-up: schedule a one-off notification 2 days before the
+ * trial converts. The paywall doesn't promise it (the timeline only says the
+ * trial ends soon), because it's skipped when notification permission is
+ * denied or the moment has passed. Never throws.
  */
 export async function scheduleTrialEndingReminder(expiresAt: string): Promise<void> {
   try {

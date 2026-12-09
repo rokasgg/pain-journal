@@ -1547,7 +1547,7 @@ export const en = {
         todayTitle: 'Today',
         todayBody: 'Full access',
         remindTitle: 'Day {{day}}',
-        remindBody: 'We’ll remind you',
+        remindBody: 'Trial ends soon',
         startTitle: 'Day {{days}}',
         startBody: 'Plan starts',
       },

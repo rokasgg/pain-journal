@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OakTree } from '@/components/OakTree';
@@ -98,12 +98,23 @@ interface PaywallContentProps {
   onUnavailable?: () => void;
   /** Locks every button (e.g. while onboarding is finishing). */
   disabled?: boolean;
+  /** Also show `closeLabel` as a visible text link under the footer (onboarding's "Not now"). */
+  showCloseText?: boolean;
 }
 
 /** The full-screen paywall, shared by the /paywall route and onboarding's trial step. */
-export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onUnavailable, disabled = false }: PaywallContentProps) {
+export function PaywallContent({
+  subtitle,
+  onClose,
+  closeLabel,
+  onActivated,
+  onUnavailable,
+  disabled = false,
+  showCloseText = false,
+}: PaywallContentProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const isDark = useColorScheme() === 'dark';
   const queryClient = useQueryClient();
   const { user } = useSession();
 
@@ -157,7 +168,7 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
     }
     refreshEntitlement();
     const info = premiumInfoFrom(result.info);
-    // The timeline promises a reminder on day 5: keep that promise.
+    // Best-effort reminder (skipped if notifications are denied); the timeline doesn't promise it.
     if (info.active && info.isTrial && info.expiresAt) await scheduleTrialEndingReminder(info.expiresAt);
     setBusy(null);
     if (info.active) onActivated('purchase');
@@ -317,6 +328,11 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
             </Pressable>
           )}
         </View>
+        {showCloseText && (
+          <Pressable accessibilityRole="button" onPress={onClose} disabled={locked} hitSlop={8} className="items-center py-2.5">
+            <Text className="text-[15px] font-semibold text-inkSecondary dark:text-gray">{closeLabel}</Text>
+          </Pressable>
+        )}
       </View>
 
       <Pressable
@@ -328,7 +344,7 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
         className="absolute right-4 h-11 w-11 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
         style={{ top: insets.top + 6 }}
       >
-        <Ionicons name="close" size={20} color={colors.gray} />
+        <Ionicons name="close" size={20} color={isDark ? colors.gray : colors.inkSecondary} />
       </Pressable>
     </View>
   );
