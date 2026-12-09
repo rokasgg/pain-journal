@@ -63,7 +63,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Oakwise uses your photos to set your profile picture and to read exercise sheets from your physio.",
+          "photosPermission": "Oakwise uses your photos to read exercise sheets from your physio. Photos aren't saved.",
           "cameraPermission": "Oakwise uses the camera to photograph exercise sheets from your physio. Photos aren't saved.",
           "microphonePermission": false
         }

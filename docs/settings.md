@@ -1,17 +1,14 @@
-# Settings, notifications and avatars
+# Settings, notifications and delete account
 
-Read this when working on the Settings tab, its sub-pages, reminders, avatars or delete account. The global rules are in CLAUDE.md.
+Read this when working on the Settings tab, its sub-pages, reminders or delete account. The global rules are in CLAUDE.md.
 
-## Media / Avatars (`src/utils/image.ts`, `useAuthStore.uploadAvatar`)
-- Picking a photo always goes through `pickAvatarImage()` from `@/utils/image` — it requests media-library permission (toasting an error and returning `null` if denied) and launches `expo-image-picker` with `mediaTypes: ['images']`, `allowsEditing: true`, `aspect: [1, 1]`. Don't call `expo-image-picker` directly from a screen.
-- Uploading is a two-step flow, always in this order: `uploadAvatar(userId, localUri)` (uploads to the Supabase Storage `avatars` bucket at `${userId}/avatar.<ext>`, `upsert: true`, returns a cache-busted public URL) then `updateProfile({ avatarUrl })` to persist it on the user. Never skip the second call — the uploaded file isn't reflected in `user_metadata` until you do.
-- Display avatars with `expo-image`'s `<Image source={{ uri }} contentFit="cover" className="rounded-full ..." />`, not `react-native`'s `Image` — falls back to a `Ionicons name="person"` placeholder circle when there's no `avatar_url`.
-- Requires a public Supabase Storage bucket named `avatars` to exist on the project (not created by app code) — check for it before assuming avatar upload works end-to-end on a fresh Supabase project.
+## Avatars
+- **There is no profile picture.** The avatar upload was removed: the profile card and edit-profile show the user's initial. Photos only exist for the routine-from-photos import (`src/utils/image.ts`, camera/library permission on tap, files deleted after use). The permission texts in `app.json` / `locales/lt.json` must only describe that. The `avatars` Storage bucket is unused (`delete-account` still clears it).
 
 ## Settings screen (`src/app/(tabs)/settings.tsx`)
 - **Layout follows `assets/possible-app-design/settings`:**
   - a big "Settings" title
-  - a profile card (avatar photo or initial, name, email, ›, opening `settings/edit-profile`)
+  - a profile card (the user's initial, name, email, ›, opening `settings/edit-profile`)
   - grouped cards: **Recovery** (Injury info, About me, Training & physio), **Preferences** (Notifications, Language, Appearance with `ThemeSwitcher` inside the row, Vibration), **Privacy & data** (AI insights, Privacy policy), **Account** (Change password, Sign out, Delete account)
   - "Send feedback" and the app version at the bottom
 - **Built from `src/components/settings/`:**
@@ -59,7 +56,7 @@ Read this when working on the Settings tab, its sub-pages, reminders, avatars or
   - **`settings/edit-profile.tsx`:** a **pushed page like the other sub-pages**. It was briefly a modal sheet with Cancel/Save and was changed by explicit request. It has the native "‹ Settings" back button and **Save in its own `headerRight`** (set via `Stack.Screen` options).
     - **There's no Cancel button any more,** so leaving with unsaved edits (back button or swipe) is caught by a `beforeRemove` listener that shows a destructive "Discard changes?" `ConfirmModal`. This is the same pattern as `physio-visit/new.tsx`. A `skipGuardRef` lets the post-save `router.back()` through.
     - Save is greyed out until the form is dirty. The page has:
-    - a big avatar (photo, or the initial on green) with a camera badge and a "Change photo" link
+    - a big avatar showing the initial on green (no photo upload)
     - one card with an inline **Name** field and a **read-only Email** row with a lock
     - the footer "Your email is used to sign in and can't be changed here."
     

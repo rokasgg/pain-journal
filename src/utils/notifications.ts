@@ -91,15 +91,17 @@ const TRIAL_REMINDER_LEAD_MS = 2 * 24 * 60 * 60 * 1000;
 /**
  * Best-effort heads-up: schedule a one-off notification 2 days before the
  * trial converts. The paywall doesn't promise it (the timeline only says the
- * trial ends soon), because it's skipped when notification permission is
- * denied or the moment has passed. Never throws.
+ * trial ends soon), because it's skipped unless notification permission was
+ * already granted (it never asks) or the moment has passed. Never throws.
  */
 export async function scheduleTrialEndingReminder(expiresAt: string): Promise<void> {
   try {
     const end = new Date(expiresAt);
     const fireAt = new Date(end.getTime() - TRIAL_REMINDER_LEAD_MS);
     if (Number.isNaN(fireAt.getTime()) || fireAt.getTime() <= Date.now()) return;
-    if (!(await requestNotificationPermission())) return;
+    // Never prompt here: a permission dialog at the moment of purchase, with no
+    // explanation, is what App Review flags. Only use permission already granted.
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
     await ensureAndroidChannel();
     await Notifications.cancelScheduledNotificationAsync(TRIAL_ENDING_ID);
     await Notifications.scheduleNotificationAsync({

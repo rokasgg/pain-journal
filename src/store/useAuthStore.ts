@@ -139,10 +139,19 @@ export const useAuthStore = create<AuthActions>(() => ({
       // so account deletion can later revoke the Apple login. Best effort: the
       // sign-in itself succeeded, and a missing token is reported at deletion.
       if (apple.authorizationCode) {
-        try {
-          await supabase.functions.invoke('apple-link', { body: { authorizationCode: apple.authorizationCode } });
-        } catch {
-          // ignored on purpose
+        // invoke() reports a failed call as { error } instead of throwing, so
+        // check it and try once more (a flaky network shouldn't leave the
+        // account undeletable). The code is single use, so only retry when
+        // the call itself failed.
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const { error: linkError } = await supabase.functions.invoke('apple-link', {
+              body: { authorizationCode: apple.authorizationCode },
+            });
+            if (!linkError) break;
+          } catch {
+            // try again, then give up
+          }
         }
       }
 

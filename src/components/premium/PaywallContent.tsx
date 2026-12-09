@@ -168,7 +168,7 @@ export function PaywallContent({
     }
     refreshEntitlement();
     const info = premiumInfoFrom(result.info);
-    // Best-effort reminder (skipped if notifications are denied); the timeline doesn't promise it.
+    // Best-effort reminder (only if notifications are already allowed; never prompts); the timeline doesn't promise it.
     if (info.active && info.isTrial && info.expiresAt) await scheduleTrialEndingReminder(info.expiresAt);
     setBusy(null);
     if (info.active) onActivated('purchase');

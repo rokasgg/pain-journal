@@ -110,7 +110,7 @@ supabase_*.sql        Migrations at repo root, run manually in the SQL editor (n
 | Components, NativeWind, theming, colours, type scale | `docs/ui.md` |
 | Toasts, ConfirmModal/OptionSheet, AnimatedCheckmark | `docs/dialogs-toasts.md` |
 | Forms, validation, Input, keyboard, date pickers | `docs/forms.md` |
-| Settings tab and sub-pages, reminders, avatars, delete account | `docs/settings.md` |
+| Settings tab and sub-pages, reminders, delete account | `docs/settings.md` |
 | Haptics and sounds | `docs/haptics-sounds.md` |
 | Home screen, unlocks, welcome guide, care step | `docs/home-journey.md` |
 | History, calendar, late logging, pain chart | `docs/history.md` |
