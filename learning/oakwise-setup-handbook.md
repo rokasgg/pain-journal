@@ -145,8 +145,28 @@ If something "silently does nothing", check these first.
 **Subscriptions in App Store Connect**
 - One **subscription group**, two products (monthly, yearly), a **7-day free introductory offer** on each (Apple's menu calls it "1 week"), prices, a localized display name and description (description limit 55 characters, display name 30), a group display name, and later a **review screenshot** of the paywall.
 - The product ID can't be changed or reused after creation.
-- Status stays "Missing Metadata" until everything including the screenshot is filled. That's fine for TestFlight testing.
+- Until everything is filled in, including the review screenshot, the status reads **Prepare for Submission** (older wording: "Missing Metadata"). Apple most likely won't hand such a product to the app, so complete it before you test purchases. Confirm once the agreement is Active.
+- **No product works at all until the Paid Apps Agreement is Active** (see "Getting paid" below). Before that, the app gets zero packages and shows "Purchases aren't available in this build".
 - The in-app text says "7 days" in a few places (Settings row, locked cards). **The App Store offer must stay exactly 1 week.** The paywall itself reads the real length.
+
+### Getting paid: agreements, bank, tax, EU trader (App Store Connect → Business)
+
+You can't sell anything, not even test the paywall, until the money side is set up. Do it early because Apple takes about a day.
+
+| Step | What it is | Notes |
+|---|---|---|
+| **Legal entity** | Your name and address as a seller | Apple asks you to check it before you can sign the agreement (banner "Edit Legal Entity") |
+| **Paid Apps Agreement** | The contract for paid apps and subscriptions | Status goes **New → Active**. The Free Apps Agreement being Active is not enough |
+| **Bank account** | Where Apple pays you | Lithuanian IBAN: `LT` + 2 check digits + 5-digit bank code + **11-digit account number**. In Apple's form, "Banko kodas" is the 5-digit code and "Account Number" is the last 11 digits of the IBAN. Revolut works (use the EUR account). Takes up to 24 hours to process, and during that time other banking/tax edits are locked |
+| **Tax form** | The **US form is mandatory for everyone** (Apple is a US company). For a Lithuanian individual it's the non-US-person form (W-8BEN style). Don't tick Brazil/Mexico | If the Add button is grey, the bank update is probably still processing: wait and retry |
+| **EU trader declaration** (DSA) | Whether you act as a business | Without it the app is not offered in the EU. A trader's address, phone and email are shown **publicly** on the App Store page in the EU. Charging subscriptions normally means trader. Which contact details to show is your choice. It doesn't block testing, but it is needed before release |
+
+**Signing the agreement links your legal entity, bank and tax details to this Apple account.** If you plan to move the app to another account later, Apple allows an app transfer, but it's easiest before there are paying subscribers. Tax and registration questions (for example whether selling subscriptions needs a registered activity in Lithuania) are for an accountant, not for Apple's form.
+
+**Symptoms when it's not ready**
+- Paywall says "Purchases aren't available in this build": RevenueCat got no products from Apple.
+- RevenueCat → Products shows **"Could not check"** next to the App Store products: Apple isn't serving them yet (agreement not Active, or metadata incomplete).
+- Not a code or key problem. Check the agreement and the subscription statuses first.
 
 **Account type:** you're an individual developer for now, so your name shows on the App Store. Moving to a company later means an app transfer or a type change. Decide before you submit for review if you can.
 
@@ -259,6 +279,13 @@ The AI functions and `delete-account` must be **redeployed** after changes to sh
 11. **Dev vs production:** a feature that works in a dev build can still fail in TestFlight (keys, entitlements, store state). Always test the money flow on TestFlight.
 12. **DNS and certificates are slow.** Wait before assuming it's broken.
 13. **Keep the privacy policy and App Privacy form true to the code.** Mismatches are what get apps rejected.
+14. **Money setup comes first.** Paid Apps Agreement, bank, tax and the EU trader declaration take a day or more and gate every purchase test. Start them before you need them.
+15. **"Could not check" in RevenueCat and "Purchases aren't available" in the app** both mean Apple isn't serving the products yet. Check the agreement status and the subscription statuses before touching code.
+16. **EAS asks "set up Push Notifications?" Answer No.** That is for remote push from a server. Oakwise uses local notifications only, which need no certificate or key. The Push capability on the App ID can stay ticked.
+17. **The App Store icon must be 1024×1024 with no transparency (no alpha channel).** Apple rejects icons with an alpha channel. A new icon needs a new native build.
+18. **ITMS-90725 "SDK version issue" email** is a warning, not an error. From April 2027 uploads need the iOS 27 SDK (Xcode 27). In practice: upgrade the Expo SDK when it supports it, then rebuild.
+19. **Sign-up with an email that already has an account** gets a fake success and no code, on purpose (nobody can check whether someone uses a health app). The code screen therefore shows a "No code? Try logging in" hint. Decision made: keep it private (option A).
+20. **Never point test tools at real accounts.** The seed script deletes the user with the exact email you give it. Use throwaway `@example.com` addresses.
 
 ---
 
@@ -273,7 +300,7 @@ The AI functions and `delete-account` must be **redeployed** after changes to sh
 - [ ] App Store Connect: subscriptions "Ready to Submit" with review screenshots, App Review Notes written (demo account with a **password**, because reviewers can't read emailed codes; say how to reach Premium)
 - [ ] Run your audit agents (security, auth, performance, App Store review)
 
-**Still to do before the first public release:** App Privacy form, subscription review screenshots, age rating, a demo account for Apple's reviewers, the trademark check for "Oakwise", and deciding the developer account type.
+**Still to do before the first public release:** the Paid Apps Agreement (bank, tax) set to Active, the EU trader declaration, subscription review screenshots, the subscriptions added to the app version, App Privacy form, age rating, two demo accounts for Apple's reviewers, store listing, the trademark check for "Oakwise", and deciding the developer account type. The full list with priorities is in `pre-submission-checklist.md`.
 
 ---
 

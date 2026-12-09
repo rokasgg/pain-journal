@@ -58,6 +58,9 @@ Use `eas build --profile production --platform ios`, then submit. Throwaway acco
 
 ## 5. App Store Connect: app record
 
+- [ ] **Business → Paid Apps Agreement is Active** (legal entity checked, bank account added, US tax form submitted). Nothing about purchases works before this
+- [ ] **EU trader declaration** completed (Business → Complete Compliance Requirements)
+
 - [ ] Privacy Policy URL (App Information): https://oakwise.eu/privacy/
 - [ ] Subscriptions: both products have localizations, prices, the 1-week intro offer, a review screenshot of the paywall, and are attached to the app version
 - [ ] Subscription group localization filled in
@@ -106,3 +109,7 @@ Use `eas build --profile production --platform ios`, then submit. Throwaway acco
 
 - [ ] Reply to App Review within a day if they ask something
 - [ ] If rejected: read the exact guideline number, fix only that, resubmit, and add the fix to the handbook gotchas
+
+## 11. Later
+
+- [ ] ITMS-90725 warning: before April 2027, upgrade the Expo SDK to one built with the iOS 27 SDK (Xcode 27) and rebuild
