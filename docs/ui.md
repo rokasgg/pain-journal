@@ -40,3 +40,6 @@ Read this when working on components, NativeWind styling, theming, colours or th
 - Selected state is always driven through `style` (never className swaps). Tokens: `selectBorder`, `selectRing`, `selectTint(Dark)`, `selectDisabled(Dark)`, `iconTile(Dark)` in both `tailwind.config.js` and `theme.ts`. No blue tints: `primaryMuted` is now a light green.
 - `SelectPillGroup` supports an `otherOption` (inline text field while "Other" is selected); the caller owns and stores the text.
 - Deliberately left alone: `SegmentedChoice` (`YesNoField`, side picker, flare-up status), `IconSegmentedControl`, `ThemeSwitcher`/`LanguageToggle`, settings list rows, icon grids (`PainAreaGrid`, `BodyAreaPicker`, `SleepPositionPicker`) and checklists.
+
+## App icon
+- The icon is the mighty oak (`assets/oak/oak-icon-5-mighty.svg`) on a cream gradient: `assets/images/icon.png` (1024x1024, **no alpha channel**: App Store Connect rejects icons with transparency). iOS uses it through the root `icon` in `app.json` (there is no `ios.icon` any more). Android: `android-icon-foreground.png` (transparent oak) over the `adaptiveIcon.backgroundColor` `#F5EAD8`, plus a white `android-icon-monochrome.png`. `assets/expo.icon/` and `android-icon-background.png` are the old Expo template and unused. A new icon means a new native build (EAS).
