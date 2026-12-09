@@ -28,17 +28,17 @@ export const loginSchema = z.object({
 
 export type LoginFormData = z.infer<typeof loginSchema>;
 
-export const registerSchema = z
-  .object({
-    name: z.string().trim().min(1, 'validation.nameRequired'),
-    email: emailField,
-    password: newPasswordField,
-    confirmPassword: z.string().min(1, 'validation.confirmPasswordRequired'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'validation.passwordsDoNotMatch',
-    path: ['confirmPassword'],
-  });
+// How many more characters a new password needs (0 once it is long enough).
+export function passwordCharsLeft(password: string): number {
+  return Math.max(0, PASSWORD_MIN_LENGTH - password.length);
+}
+
+// The name is optional (it only personalises greetings); a blank one is dropped.
+export const registerSchema = z.object({
+  name: z.string().trim(),
+  email: emailField,
+  password: newPasswordField,
+});
 
 export type RegisterFormData = z.infer<typeof registerSchema>;
 

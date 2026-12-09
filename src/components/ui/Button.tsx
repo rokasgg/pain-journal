@@ -26,6 +26,8 @@ export interface ButtonProps extends PressableProps {
   textClassName?: string;
   // Shows a spinner instead of the title and blocks presses (async submit).
   loading?: boolean;
+  // 'large' is the auth screens' primary action (56pt, 18pt radius).
+  size?: 'default' | 'large';
 }
 
 export function Button({
@@ -35,6 +37,7 @@ export function Button({
   textClassName,
   disabled,
   loading = false,
+  size = 'default',
   ...props
 }: ButtonProps) {
   const isDisabled = !!disabled || loading;
@@ -48,7 +51,7 @@ export function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       // Dimmed via style, not a className swap (NativeWind remount gotcha).
       style={{ opacity: disabled ? 0.5 : 1 }}
-      className={`min-h-12 items-center justify-center rounded-lg px-4 py-3 ${styles.container} ${className ?? ''}`}
+      className={`items-center justify-center px-4 ${size === 'large' ? 'h-14 rounded-[18px]' : 'min-h-12 rounded-lg py-3'} ${styles.container} ${className ?? ''}`}
       {...props}>
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? colors.white : colors.primary} />

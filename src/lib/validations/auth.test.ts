@@ -4,6 +4,7 @@ import {
   newPasswordSchema,
   otpCodeSchema,
   PASSWORD_MIN_LENGTH,
+  passwordCharsLeft,
   registerSchema,
 } from './auth';
 
@@ -36,36 +37,34 @@ describe('loginSchema', () => {
 });
 
 describe('registerSchema', () => {
-  const base = {
-    name: 'Jane Doe',
-    email: 'jane@example.com',
-    password: 'secret12',
-    confirmPassword: 'secret12',
-  };
+  const base = { name: 'Jane Doe', email: 'jane@example.com', password: 'secret12' };
 
-  it('accepts matching passwords', () => {
+  it('accepts a valid form', () => {
     expect(registerSchema.safeParse(base).success).toBe(true);
-  });
-
-  it('attaches an error to confirmPassword when passwords do not match', () => {
-    const result = registerSchema.safeParse({ ...base, confirmPassword: 'different' });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].path).toEqual(['confirmPassword']);
-    }
   });
 
   it(`requires at least ${PASSWORD_MIN_LENGTH} characters`, () => {
     expect(PASSWORD_MIN_LENGTH).toBe(8);
-    const result = registerSchema.safeParse({ ...base, password: 'secret1', confirmPassword: 'secret1' });
+    const result = registerSchema.safeParse({ ...base, password: 'secret1' });
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]).toMatchObject({ path: ['password'], message: 'validation.passwordMinLength' });
     }
   });
 
-  it('rejects a name that is only spaces', () => {
-    expect(registerSchema.safeParse({ ...base, name: '   ' }).success).toBe(false);
+  it('treats the name as optional', () => {
+    expect(registerSchema.safeParse({ ...base, name: '' }).success).toBe(true);
+    const spaces = registerSchema.safeParse({ ...base, name: '   ' });
+    expect(spaces.success && spaces.data.name).toBe('');
+  });
+});
+
+describe('passwordCharsLeft', () => {
+  it('counts down to zero', () => {
+    expect(passwordCharsLeft('')).toBe(8);
+    expect(passwordCharsLeft('abc')).toBe(5);
+    expect(passwordCharsLeft('abcdefgh')).toBe(0);
+    expect(passwordCharsLeft('abcdefghijk')).toBe(0);
   });
 });
 

@@ -13,7 +13,9 @@ import { toast } from '@/utils/toast';
 // use and logs in afterwards. It is a custom button (Apple's guidelines allow
 // this: logo + "Continue with Apple", black on light, white on dark) so the
 // label follows the in-app language and it matches the primary Button's size.
-export function AppleSignInButton() {
+// `prominent` (login): the button comes first, so no "or" divider above it,
+// and it is 52pt tall with an 18pt radius.
+export function AppleSignInButton({ prominent = false }: { prominent?: boolean }) {
   const { t } = useTranslation();
   const isDark = useColorScheme() === 'dark';
   const signInWithApple = useAuthStore((state) => state.signInWithApple);
@@ -45,11 +47,13 @@ export function AppleSignInButton() {
 
   return (
     <View className="gap-4">
-      <View className="flex-row items-center gap-3">
-        <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
-        <Text className="text-label text-strongGray dark:text-gray">{t('auth.or')}</Text>
-        <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
-      </View>
+      {!prominent && (
+        <View className="flex-row items-center gap-3">
+          <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
+          <Text className="text-label text-strongGray dark:text-gray">{t('auth.or')}</Text>
+          <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
+        </View>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('auth.continueWithApple')}
@@ -58,7 +62,9 @@ export function AppleSignInButton() {
         onPress={onPress}
         // Dimmed via style while signing in (no className swap).
         style={{ opacity: isBusy ? 0.5 : 1 }}
-        className="min-h-12 flex-row items-center justify-center gap-2 rounded-lg bg-black px-4 py-3 active:opacity-90 dark:bg-white">
+        className={`flex-row items-center justify-center gap-2 bg-black px-4 active:opacity-90 dark:bg-white ${
+          prominent ? 'h-[52px] rounded-[18px]' : 'min-h-12 rounded-lg py-3'
+        }`}>
         {isBusy ? (
           <ActivityIndicator color={isDark ? '#000000' : '#FFFFFF'} />
         ) : (

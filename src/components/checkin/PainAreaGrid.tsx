@@ -51,7 +51,7 @@ function AreaTileButton({ tile, label, selected, onPress }: TileProps) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      className="min-h-[84px] flex-1 items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3"
+      className="min-h-[84px] items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3"
       style={{
         borderColor: selected ? ring : dark ? colors.borderDark : colors.borderLight,
         backgroundColor: selected ? (dark ? 'rgba(79,122,92,0.2)' : colors.accentMuted) : dark ? colors.surfaceDark : '#FFFFFF',
@@ -102,19 +102,21 @@ export function PainAreaGrid({ value, onChange }: PainAreaGridProps) {
   return (
     <View className="gap-3">
       {/* Rows of flex-1 tiles: no layout measuring, so the grid renders on
-          the first frame. A short last row is padded with empty cells so its
-          tiles stay the same width. */}
+          the first frame. Each tile sits in a padding-free flex-1 cell, and a
+          short last row is padded with empty cells, so every cell is the same
+          width (padding/border on a flex-1 item itself skews Yoga's split). */}
       <View style={{ gap: GAP }}>
         {tileRows.map((row) => (
           <View key={row[0].value} className="flex-row" style={{ gap: GAP }}>
             {row.map((tile) => (
-              <AreaTileButton
-                key={tile.value}
-                tile={tile}
-                label={areaLabel(tile.value, tr)}
-                selected={entryFor(tile.value) !== undefined}
-                onPress={() => toggle(tile)}
-              />
+              <View key={tile.value} className="flex-1">
+                <AreaTileButton
+                  tile={tile}
+                  label={areaLabel(tile.value, tr)}
+                  selected={entryFor(tile.value) !== undefined}
+                  onPress={() => toggle(tile)}
+                />
+              </View>
             ))}
             {Array.from({ length: COLUMNS - row.length }, (_, index) => (
               <View key={`pad-${index}`} className="flex-1" />

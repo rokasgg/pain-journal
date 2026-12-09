@@ -71,6 +71,18 @@ describe('useAuthStore', () => {
     });
   });
 
+  it('signUp leaves the name out when it is blank', async () => {
+    (supabase.auth.signUp as jest.Mock).mockResolvedValue({ error: null });
+
+    await useAuthStore.getState().signUp('jane@example.com', 'secret12', '  ');
+
+    expect(supabase.auth.signUp).toHaveBeenCalledWith({
+      email: 'jane@example.com',
+      password: 'secret12',
+      options: { data: { locale: expect.stringMatching(/^(en|lt)$/) } },
+    });
+  });
+
   it('deleteAccount calls the edge function, then clears the local session', async () => {
     (supabase.functions.invoke as jest.Mock).mockResolvedValue({ data: { deleted: true }, error: null });
     (supabase.auth.signOut as jest.Mock).mockResolvedValue({ error: null });

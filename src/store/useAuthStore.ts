@@ -58,7 +58,7 @@ export const useAuthStore = create<AuthActions>(() => ({
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { name, locale: useLocaleStore.getState().locale } },
+        options: { data: { ...(name.trim() ? { name: name.trim() } : {}), locale: useLocaleStore.getState().locale } },
       });
       return toResult(error);
     }),
