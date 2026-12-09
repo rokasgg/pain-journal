@@ -20,7 +20,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PainAreaGrid } from "@/components/checkin/PainAreaGrid";
 import { ScaleSliderCard } from "@/components/checkin/ScaleSliderCard";
 import { StepSegments } from "@/components/checkin/StepSegments";
-import { ChoiceChips, PillChip } from "@/components/flareup/ChoiceChips";
+import { ChoiceChips } from "@/components/flareup/ChoiceChips";
+import { SelectPillGroup } from "@/components/selection";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { SettingsTextArea } from "@/components/settings/SettingsTextArea";
 import { AppDatePicker } from "@/components/ui/AppDatePicker";
@@ -290,23 +291,19 @@ export function FlareUpForm({
                   </Text>
                 }
               />
-              <View className="flex-row gap-2">
-                {FLARE_TIME_PRESETS.map((preset) => (
-                  <PillChip
-                    key={preset.id}
-                    compact
-                    label={t(preset.labelKey)}
-                    selected={timeChoice === preset.id}
-                    onPress={() => choosePreset(preset.id, preset.hoursAgo)}
-                  />
-                ))}
-                <PillChip
-                  compact
-                  label={t("flareUp.timeOther")}
-                  selected={timeChoice === "custom"}
-                  onPress={openCustomTime}
-                />
-              </View>
+              <SelectPillGroup
+                compact
+                options={[
+                  ...FLARE_TIME_PRESETS.map((preset) => ({ value: preset.id as TimeChoice, label: t(preset.labelKey) })),
+                  { value: "custom" as TimeChoice, label: t("flareUp.timeOther") },
+                ]}
+                value={timeChoice}
+                onChange={(id) => {
+                  const preset = FLARE_TIME_PRESETS.find((p) => p.id === id);
+                  if (preset) choosePreset(preset.id, preset.hoursAgo);
+                  else openCustomTime();
+                }}
+              />
             </View>
 
             <Controller

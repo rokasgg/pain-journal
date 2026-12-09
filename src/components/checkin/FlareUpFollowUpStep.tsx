@@ -1,10 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PillChip } from '@/components/flareup/ChoiceChips';
+import { OptionCardGroup, SelectPillGroup } from '@/components/selection';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { areaLabel } from '@/constants/flareUp';
 import { TRIGGER_LABEL_KEYS } from '@/constants/symptoms';
@@ -30,56 +29,6 @@ const WINDOW_LABEL_KEYS: Record<EndWindow, string> = {
   morning: 'flareUp.followUp.whenMorning',
   unknown: 'flareUp.followUp.whenUnknown',
 };
-
-// One answer card of the radio group ("Praėjo" / "Dar tęsiasi"). The selected
-// look is applied through `style` (and an always-rendered ✓ layer), so
-// choosing never swaps classNames on a mounted element.
-function ChoiceCard({
-  title,
-  hint,
-  icon,
-  iconColor,
-  tileClassName,
-  selected,
-  onPress,
-}: {
-  title: string;
-  hint: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  iconColor: string;
-  tileClassName: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const isDark = useColorScheme() === 'dark';
-  const accent = isDark ? colors.primaryDark : colors.accent;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${title}. ${hint}`}
-      className="flex-row items-center gap-3 rounded-2xl border-2 bg-surface p-3.5 active:opacity-80 dark:bg-surfaceDark"
-      style={{ borderColor: selected ? accent : 'transparent' }}
-    >
-      <View className={`h-10 w-10 items-center justify-center rounded-xl ${tileClassName}`}>
-        <Ionicons name={icon} size={22} color={iconColor} />
-      </View>
-      <View className="flex-1 gap-0.5">
-        <Text className="text-heading text-ink dark:text-white">{title}</Text>
-        <Text className="text-caption text-inkSecondary dark:text-gray">{hint}</Text>
-      </View>
-      <View className="h-6 w-6 items-center justify-center rounded-full border-2 border-[#C9D2CC] dark:border-borderDark">
-        <View
-          className="absolute -inset-0.5 items-center justify-center rounded-full"
-          style={{ backgroundColor: accent, opacity: selected ? 1 : 0 }}
-        >
-          <Ionicons name="checkmark" size={14} color={colors.white} />
-        </View>
-      </View>
-    </Pressable>
-  );
-}
 
 // Morning check-in pre-step for a flare-up from the last few days that is
 // still "ongoing"/"unknown" (design: assets/possible-app-design/
@@ -171,50 +120,33 @@ export function FlareUpFollowUpStep({ flareUp, onDone }: FlareUpFollowUpStepProp
           </View>
         </View>
 
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('flareUp.followUp.title')} className="gap-2">
-          <ChoiceCard
-            title={t('flareUp.followUp.optionResolved')}
-            hint={t('flareUp.followUp.optionResolvedHint')}
-            icon="sunny-outline"
-            iconColor={isDark ? colors.primaryDark : colors.accent}
-            tileClassName="bg-accentMuted dark:bg-segmentTrackDark"
-            selected={choice === 'resolved'}
-            onPress={() => {
-              haptics.tick();
-              setChoice('resolved');
-            }}
-          />
-          <ChoiceCard
-            title={t('flareUp.followUp.optionOngoing')}
-            hint={t('flareUp.followUp.optionOngoingHint')}
-            icon="flash-outline"
-            iconColor={brown}
-            tileClassName="bg-[#FCEBD8] dark:bg-[#3A2A1E]"
-            selected={choice === 'ongoing'}
-            onPress={() => {
-              haptics.tick();
-              setChoice('ongoing');
-            }}
-          />
-        </View>
+        <OptionCardGroup<Choice>
+          accessibilityLabel={t('flareUp.followUp.title')}
+          options={[
+            {
+              value: 'resolved',
+              label: t('flareUp.followUp.optionResolved'),
+              description: t('flareUp.followUp.optionResolvedHint'),
+            },
+            {
+              value: 'ongoing',
+              label: t('flareUp.followUp.optionOngoing'),
+              description: t('flareUp.followUp.optionOngoingHint'),
+            },
+          ]}
+          value={choice}
+          onChange={setChoice}
+        />
 
         {choice === 'resolved' && (
           <View className="gap-3">
             <SectionTitle title={t('flareUp.followUp.whenQuestion')} />
-            <View className="flex-row flex-wrap gap-2.5">
-              {END_WINDOWS.map((window) => (
-                <PillChip
-                  key={window}
-                  label={t(WINDOW_LABEL_KEYS[window])}
-                  selected={endWindow === window}
-                  showCheck
-                  onPress={() => {
-                    haptics.tick();
-                    setEndWindow(endWindow === window ? null : window);
-                  }}
-                />
-              ))}
-            </View>
+            <SelectPillGroup
+              options={END_WINDOWS.map((window) => ({ value: window, label: t(WINDOW_LABEL_KEYS[window]) }))}
+              value={endWindow}
+              // Re-tapping the chosen time clears it again.
+              onChange={(window) => setEndWindow(endWindow === window ? null : window)}
+            />
           </View>
         )}
       </ScrollView>

@@ -1,16 +1,16 @@
 import { endOfDay, parseISO } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, useColorScheme, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { CheckinForm, type CheckinFormData } from '@/components/checkin/CheckinForm';
+import { SelectPillGroup } from '@/components/selection';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { DatePickerField } from '@/components/ui/DatePickerField';
 import { useCheckinsForDate, useUpsertCheckin } from '@/hooks/useCheckins';
 import { useCheckinCelebration } from '@/hooks/useCheckinCelebration';
 import { useTodayStatus } from '@/hooks/useTodayStatus';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { colors } from '@/lib/theme';
 import { useToday } from '@/store/useTodayStore';
 import type { CheckinType } from '@/types/database.types';
 import { toast } from '@/utils/toast';
@@ -18,7 +18,6 @@ import { toast } from '@/utils/toast';
 export default function BackfillModal() {
   const router = useRouter();
   const { t } = useTranslation();
-  const inactiveChipText = useColorScheme() === 'dark' ? colors.white : colors.strongGray;
   const upsertCheckin = useUpsertCheckin();
   const celebration = useCheckinCelebration();
   const { eveningUnlocked } = useTodayStatus();
@@ -90,34 +89,16 @@ export default function BackfillModal() {
 
             <View className="gap-2">
               <Text className="text-sm font-medium text-primary dark:text-white">{t('checkin.typeLabel')}</Text>
-              <View className="flex-row gap-2">
-                {(['morning', 'evening'] as const).map((option) => {
-                  const isActive = checkinType === option;
-                  const isLocked = option === 'evening' && isEveningLockedForDate;
-                  return (
-                    <Pressable
-                      key={option}
-                      onPress={() => !isLocked && setCheckinType(option)}
-                      disabled={isLocked}
-                      className="flex-1 items-center overflow-hidden rounded-lg bg-primaryMuted py-2.5 dark:bg-primaryMutedDark"
-                      style={{ opacity: isLocked ? 0.5 : 1 }}
-                    >
-                      {/* Selected state is an always-rendered layer shown via
-                          opacity, so no className changes on a mounted chip. */}
-                      <View
-                        className="absolute inset-0 bg-primary dark:bg-primaryDark"
-                        style={{ opacity: isActive && !isLocked ? 1 : 0 }}
-                      />
-                      <Text
-                        className="text-sm font-medium capitalize"
-                        style={{ color: isActive && !isLocked ? colors.white : inactiveChipText }}
-                      >
-                        {t(option === 'morning' ? 'home.morning' : 'home.evening')}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <SelectPillGroup
+                compact
+                options={(['morning', 'evening'] as const).map((option) => ({
+                  value: option,
+                  label: t(option === 'morning' ? 'home.morning' : 'home.evening'),
+                  disabled: option === 'evening' && isEveningLockedForDate,
+                }))}
+                value={checkinType}
+                onChange={setCheckinType}
+              />
               {isEveningLockedForDate && (
                 <Text className="text-sm text-gray dark:text-gray">
                   {t('checkin.eveningLockedMessage')}

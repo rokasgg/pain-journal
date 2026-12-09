@@ -3,8 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
-import { MultiSelectChips } from '@/components/onboarding/MultiSelectChips';
-import { SingleSelectList } from '@/components/onboarding/SingleSelectList';
+import { cardOptions, OptionCardGroup, pillOptions, SelectPillGroup } from '@/components/selection';
 import { SettingsDateRow } from '@/components/settings/SettingsDateRow';
 import { SettingsFieldRow } from '@/components/settings/SettingsFieldRow';
 import { SettingsSection } from '@/components/settings/SettingsSection';
@@ -83,8 +82,8 @@ function DiagnosisCard({
 
   return (
     <SettingsSection title={t('injuryInfo.diagnosisTitle')} footer={t('onboarding.diagnosisHint')} bare>
-      <SingleSelectList
-        options={DIAGNOSIS_STATUS_OPTIONS}
+      <OptionCardGroup
+        options={cardOptions(t, DIAGNOSIS_STATUS_OPTIONS)}
         value={status}
         onChange={(value) => {
           setStatus(value);
@@ -126,11 +125,12 @@ function DiagnosisCard({
             <Text className="px-1 text-[13px] font-semibold uppercase tracking-wide text-inkSecondary dark:text-gray">
               {t('onboarding.diagnosedByQuestion')}
             </Text>
-            <MultiSelectChips
-              options={DIAGNOSED_BY_OPTIONS}
-              value={diagnosedBy ? [diagnosedBy] : []}
-              onChange={(values) => {
-                const next = (values.at(-1) as DiagnosedBy | undefined) ?? null;
+            <SelectPillGroup
+              options={pillOptions(t, DIAGNOSED_BY_OPTIONS)}
+              value={diagnosedBy}
+              onChange={(picked) => {
+                // Re-tapping the chosen one clears it.
+                const next: DiagnosedBy | null = picked === diagnosedBy ? null : picked;
                 setDiagnosedBy(next);
                 void save({ diagnosed_by: next });
               }}

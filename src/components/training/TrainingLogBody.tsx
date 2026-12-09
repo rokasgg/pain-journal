@@ -3,7 +3,7 @@ import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { PillChip } from '@/components/flareup/ChoiceChips';
+import { SelectPill } from '@/components/selection';
 import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
 import { PremiumBadge } from '@/components/premium/PremiumBadge';
 import { TrainingChecklist } from '@/components/training/TrainingChecklist';
@@ -114,13 +114,12 @@ export function TrainingLogBody({ value, onChange }: TrainingLogBodyProps) {
           <Text className="text-heading text-black dark:text-white">{t('training.presetsLabel')}</Text>
           <View className="flex-row flex-wrap gap-2">
             {presetChips.map((preset) => (
-              <PillChip
+              <SelectPill
                 key={preset.id}
+                multiple
                 label={preset.title}
                 selected={isPresetApplied(value.draft, preset.ids)}
-                showCheck
                 onPress={() => {
-                  haptics.tick();
                   setDraft(applyPreset(value.draft, preset.ids));
                 }}
               />

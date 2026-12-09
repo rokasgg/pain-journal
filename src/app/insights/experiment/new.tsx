@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 
 import { Input } from '@/components/ui/Input';
 import { SectionTitle } from '@/components/ui/SectionTitle';
-import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
+import { SelectPillGroup } from '@/components/selection';
 import {
   CUSTOM_EXPERIMENT,
   DEFAULT_EXPERIMENT_LENGTH,
@@ -123,14 +123,13 @@ export default function NewExperimentScreen() {
 
       <View className="gap-3">
         <SectionTitle title={t('experiments.lengthTitle')} />
-        <SegmentedChoice<LengthChoice>
+        <SelectPillGroup<LengthChoice>
           options={[
             { value: '7', label: t('experiments.oneWeek') },
             { value: '14', label: t('experiments.twoWeeks') },
           ]}
           value={length}
           onChange={setLength}
-          accessibilityLabel={t('experiments.lengthTitle')}
         />
       </View>
 

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type RefObject } from 'react';
-import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeInDown,
@@ -53,10 +53,11 @@ const CONTENT_FADE_MS = 150;
 const CARD_RADIUS = 16;
 const MORPH_EASING = Easing.out(Easing.cubic);
 
-const STEPS: { icon: keyof typeof Ionicons.glyphMap; key: string; action: CheckinAction | null }[] = [
-  { icon: 'sunny-outline', key: 'journey.howMorning', action: 'morning' },
-  { icon: 'moon-outline', key: 'journey.howEvening', action: 'evening' },
-  { icon: 'flame-outline', key: 'journey.howFlareUp', action: null },
+// The flare-up icon is the same bolt as Home's "Log a flare-up" row.
+const STEPS: { icon: keyof typeof Ionicons.glyphMap; titleKey: string; subKey: string; action: CheckinAction | null }[] = [
+  { icon: 'sunny-outline', titleKey: 'journey.howMorningTitle', subKey: 'journey.howMorningSub', action: 'morning' },
+  { icon: 'moon-outline', titleKey: 'journey.howEveningTitle', subKey: 'journey.howEveningSub', action: 'evening' },
+  { icon: 'flash', titleKey: 'journey.howFlareUpTitle', subKey: 'journey.howFlareUpSub', action: null },
 ];
 
 const PREVIEW_UNLOCKS = JOURNEY_MILESTONES.filter((m) => m.key === 'history' || m.key === 'insights');
@@ -93,6 +94,7 @@ export function WelcomeGuide({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const isDark = useColorScheme() === 'dark';
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [isClosing, setIsClosing] = useState(false);
   // Shown to every account once, so an existing user may have nothing left
@@ -195,29 +197,46 @@ export function WelcomeGuide({
   return (
     <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={handleStart}>
       <Animated.View className="absolute overflow-hidden bg-surface dark:bg-surfaceDark" style={frameStyle}>
+        {/* The page colour fades in with the content, so the frame is still
+            card-coloured while it morphs into / out of the Home card. */}
         <Animated.View
-          className="flex-1 justify-between px-6"
-          style={[{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24, width: screenWidth }, contentStyle]}
+          pointerEvents="none"
+          className="absolute inset-0 bg-background dark:bg-backgroundDark"
+          style={contentStyle}
+        />
+        <Animated.View
+          className="flex-1 justify-between px-5"
+          style={[{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 16, width: screenWidth }, contentStyle]}
         >
-          <View className="gap-8">
+          <ScrollView className="flex-1" contentContainerClassName="gap-7 pb-4" showsVerticalScrollIndicator={false}>
             <Animated.View entering={FadeInDown.duration(400)} className="gap-2">
-              <Text className="text-3xl font-bold text-black dark:text-white">{t('journey.welcomeTitle')}</Text>
-              <Text className="text-base text-strongGray dark:text-white">
+              <Text className="text-ink dark:text-white" style={{ fontSize: 30, lineHeight: 36, fontWeight: '700' }}>
+                {t('journey.welcomeTitle')}
+              </Text>
+              <Text className="text-inkSecondary dark:text-gray" style={{ fontSize: 16, lineHeight: 22 }}>
                 {t(startWithEvening ? 'journey.welcomeStartEvening' : 'journey.welcomeIntro')}
               </Text>
             </Animated.View>
 
-            <View className="gap-4">
-              {STEPS.map((step, index) => (
-                <Animated.View
-                  key={step.key}
-                  entering={FadeInDown.delay(150 + index * 120).duration(400)}
-                  className="flex-row items-center gap-4"
-                >
-                  <View className="h-12 w-12 items-center justify-center rounded-full bg-primaryMuted dark:bg-primaryMutedDark">
-                    <Ionicons name={step.icon} size={22} color={colors.primary} />
+            <Animated.View
+              entering={FadeInDown.delay(150).duration(400)}
+              className="bg-surface dark:bg-surfaceDark"
+              style={{ borderRadius: 24, padding: 18, gap: 18 }}
+            >
+              {STEPS.map((step) => (
+                <View key={step.titleKey} className="flex-row items-center" style={{ gap: 14 }}>
+                  <View
+                    className="items-center justify-center"
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: 16,
+                      backgroundColor: isDark ? colors.iconTileDark : colors.iconTile,
+                    }}
+                  >
+                    <Ionicons name={step.icon} size={24} color={isDark ? colors.white : colors.primary} />
                   </View>
-                  <View className="flex-1 gap-1">
+                  <View className="flex-1 gap-0.5">
                     {step.action !== null && step.action === nowAction && (
                       <View className="self-start rounded-full bg-accentMuted px-2.5 py-0.5 dark:bg-primaryMutedDark">
                         <Text className="text-caption font-semibold text-accent dark:text-white">
@@ -225,43 +244,58 @@ export function WelcomeGuide({
                         </Text>
                       </View>
                     )}
-                    <Text className="text-base text-black dark:text-white">{t(step.key)}</Text>
+                    <Text className="text-ink dark:text-white" style={{ fontSize: 16, fontWeight: '600' }}>
+                      {t(step.titleKey)}
+                    </Text>
+                    <Text className="text-inkSecondary dark:text-gray" style={{ fontSize: 14 }}>
+                      {t(step.subKey)}
+                    </Text>
                   </View>
-                </Animated.View>
+                </View>
               ))}
-            </View>
+            </Animated.View>
 
             {lockedPreview.length > 0 && (
-              <Animated.View entering={FadeInDown.delay(550).duration(400)} className="gap-3">
-                <Text className="text-xs font-semibold uppercase text-gray-500 dark:text-gray">
+              <Animated.View entering={FadeInDown.delay(300).duration(400)} className="gap-3">
+                <Text
+                  className="uppercase text-inkSecondary dark:text-gray"
+                  style={{ fontSize: 13, fontWeight: '600', letterSpacing: 0.8 }}
+                >
                   {t('journey.welcomeUnlocksTitle')}
                 </Text>
                 {lockedPreview.map((milestone) => (
                   <View key={milestone.key} className="flex-row items-center gap-3">
-                    <Ionicons name="lock-closed" size={16} color={colors.gray} />
-                    <Text className="text-base text-strongGray dark:text-white">
+                    <Ionicons name="lock-closed" size={16} color={colors.inkSecondary} />
+                    <Text className="flex-1 text-ink dark:text-white" style={{ fontSize: 15 }}>
                       {t('journey.welcomeUnlockRow', { feature: t(MILESTONE_LABEL_KEYS[milestone.key]), days: milestone.days })}
                     </Text>
                   </View>
                 ))}
               </Animated.View>
             )}
-          </View>
+          </ScrollView>
 
           {nowAction ? (
-            <View className="gap-2">
+            <View className="gap-1 pt-2">
               <Pressable
                 onPress={handleStartCheckin}
                 disabled={isClosing}
                 accessibilityRole="button"
-                className="items-center rounded-xl bg-primary py-4 active:opacity-90 dark:bg-primaryDark"
+                className="items-center justify-center bg-primary active:opacity-90 dark:bg-primaryDark"
+                style={{ height: 56, borderRadius: 18 }}
               >
-                <Text className="text-base font-semibold text-white">
+                <Text className="text-white" style={{ fontSize: 17, fontWeight: '600' }}>
                   {t(nowAction === 'evening' ? 'journey.welcomeStartEveningCta' : 'journey.welcomeStartMorningCta')}
                 </Text>
               </Pressable>
-              <Pressable onPress={handleStart} disabled={isClosing} accessibilityRole="button" className="items-center py-3">
-                <Text className="text-base font-semibold text-primary dark:text-white">
+              <Pressable
+                onPress={handleStart}
+                disabled={isClosing}
+                accessibilityRole="button"
+                className="items-center justify-center active:opacity-60"
+                style={{ height: 44 }}
+              >
+                <Text className="text-primary dark:text-primaryDark" style={{ fontSize: 16, fontWeight: '600' }}>
                   {t('journey.welcomeLookAround')}
                 </Text>
               </Pressable>
@@ -271,9 +305,12 @@ export function WelcomeGuide({
               onPress={handleStart}
               disabled={isClosing}
               accessibilityRole="button"
-              className="items-center rounded-xl bg-primary py-4 active:opacity-90 dark:bg-primaryDark"
+              className="items-center justify-center bg-primary active:opacity-90 dark:bg-primaryDark"
+              style={{ height: 56, borderRadius: 18 }}
             >
-              <Text className="text-base font-semibold text-white">{t('journey.welcomeCta')}</Text>
+              <Text className="text-white" style={{ fontSize: 17, fontWeight: '600' }}>
+                {t('journey.welcomeCta')}
+              </Text>
             </Pressable>
           )}
         </Animated.View>

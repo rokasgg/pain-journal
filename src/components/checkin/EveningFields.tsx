@@ -3,7 +3,8 @@ import { Text, View } from 'react-native';
 
 import { HealthActivityCard } from '@/components/checkin/HealthActivityCard';
 import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
-import { ChoiceChips, PillChip } from '@/components/flareup/ChoiceChips';
+import { ChoiceChips } from '@/components/flareup/ChoiceChips';
+import { SelectPillGroup } from '@/components/selection';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import {
   EXERCISE_TYPE_LABEL_KEYS,
@@ -17,7 +18,6 @@ import { OTHER_WORKOUT } from '@/lib/health/healthMapping';
 import type { HealthActivity } from '@/lib/health/healthkit';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import type { EveningCheckinFormData } from '@/lib/validations/checkin';
-import { haptics } from '@/utils/haptics';
 
 export interface EveningFieldsProps {
   control: Control<EveningCheckinFormData>;
@@ -115,20 +115,14 @@ export function EveningFields({
           render={({ field: { value, onChange } }) => {
             const selected = screenTimeBucketId(value);
             return (
-              <View className="flex-row flex-wrap gap-2.5">
-                {SCREEN_TIME_BUCKETS.map((bucket) => (
-                  <PillChip
-                    key={bucket.id}
-                    label={t(bucket.labelKey)}
-                    selected={selected === bucket.id}
-                    showCheck
-                    onPress={() => {
-                      haptics.tick();
-                      onChange(selected === bucket.id ? null : bucket.hours);
-                    }}
-                  />
-                ))}
-              </View>
+              <SelectPillGroup
+                options={SCREEN_TIME_BUCKETS.map((bucket) => ({ value: bucket.id, label: t(bucket.labelKey) }))}
+                value={selected}
+                onChange={(id) => {
+                  const bucket = SCREEN_TIME_BUCKETS.find((b) => b.id === id);
+                  if (bucket) onChange(selected === id ? null : bucket.hours);
+                }}
+              />
             );
           }}
         />
@@ -140,20 +134,11 @@ export function EveningFields({
           control={control}
           name="stress_level"
           render={({ field: { value, onChange } }) => (
-            <View className="flex-row flex-wrap gap-2.5">
-              {STRESS_LEVELS.map((level) => (
-                <PillChip
-                  key={level.value}
-                  label={t(level.labelKey)}
-                  selected={value === level.value}
-                  showCheck
-                  onPress={() => {
-                    haptics.tick();
-                    onChange(value === level.value ? null : level.value);
-                  }}
-                />
-              ))}
-            </View>
+            <SelectPillGroup
+              options={STRESS_LEVELS.map((level) => ({ value: String(level.value), label: t(level.labelKey) }))}
+              value={value === null || value === undefined ? null : String(value)}
+              onChange={(next) => onChange(value !== null && value !== undefined && String(value) === next ? null : Number(next))}
+            />
           )}
         />
       </View>

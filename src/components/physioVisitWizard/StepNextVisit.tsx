@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 
 import { PhysioQuestionsEditor } from '@/components/physioVisitWizard/PhysioQuestionsEditor';
 import { WizardFooter } from '@/components/physioVisitWizard/WizardFooter';
+import { SelectPillGroup } from '@/components/selection';
 import { DatePickerField } from '@/components/ui/DatePickerField';
 import { todayLocalDate } from '@/lib/dates';
 import { useTranslation } from '@/lib/i18n/useTranslation';
@@ -82,23 +83,11 @@ export function StepNextVisit({
           <Text className="text-sm font-medium text-black dark:text-white">
             {t('physioVisit.wizard.nextVisitLabel')}
           </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {shortcuts.map((shortcut) => {
-              const isActive = activeShortcut === shortcut.key;
-              return (
-                <Pressable
-                  key={shortcut.key}
-                  onPress={() => handleShortcutPress(shortcut.key)}
-                  className={`rounded-full px-3 py-1.5 ${isActive ? 'bg-primary dark:bg-primaryDark' : 'bg-primaryMuted dark:bg-primaryMutedDark'
-                    }`}
-                >
-                  <Text className={`text-sm font-medium ${isActive ? 'text-white' : 'text-black dark:text-white'}`}>
-                    {t(shortcut.labelKey)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <SelectPillGroup
+            options={shortcuts.map((shortcut) => ({ value: shortcut.key, label: t(shortcut.labelKey) }))}
+            value={activeShortcut}
+            onChange={handleShortcutPress}
+          />
           {activeShortcut === 'custom' && (
             <DatePickerField value={nextVisitDate} onChange={onChangeNextVisitDate} className="mt-2" />
           )}

@@ -15,7 +15,7 @@ Read this when working on exercises, presets, workout logging, the weekly goal o
     - `src/hooks/useRoutines.ts`: `usePresets()` (all, oldest first), `useShownPresets()`, `usePreset(id)`, `useCreatePreset()`, `useUpdatePreset()`, `useSetPresetShown()`, `useDeletePreset()`.
     - `src/hooks/useExerciseLogs.ts`: `useExerciseLogHistory(days)`, **`useTodayTrainingLog()`** (any log today; the last 5 rows filtered client-side with `isToday()`, because `logged_at` is a `timestamptz` and a UTC range query miscounts near midnight), `useCreateExerciseLog()`, `useAppendExerciseLogNote()`.
   - **One logging UI, `TrainingLogBody`** (`src/components/training/`), used by both places that log a workout:
-    - preset chips (`PillChip` from `components/flareup/`, ✓ when applied; only presets that still have library exercises)
+    - preset chips (`SelectPill` from `components/selection/`, ✓ when applied; only presets that still have library exercises)
     - the library as a tick list (`TrainingChecklist`). A ticked row gets a chevron that expands the optional discomfort `ScaleSliderCard` (`min={0}`) + note.
     - **an inline "Add an exercise…" field: Return or "+" creates the exercise and ticks it**, keeping the keyboard up for the next one
     - a collapsed **"+ How did it feel? (optional)"** with the before/after pain sliders (`restAtMidpoint`) and a general note

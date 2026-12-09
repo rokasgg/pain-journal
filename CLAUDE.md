@@ -57,7 +57,7 @@ supabase_*.sql        Migrations at repo root, run manually in the SQL editor (n
 ## UI rules
 - **No `Alert.alert` anywhere.** Async results → `toast.success/error/info` from `@/utils/toast`. Confirmations → `ConfirmModal`; menus → `ActionSheet` (both built on `OptionSheet`).
 - Never show a real RN `<Modal>` at the moment a screen is pushed or dismissed (it freezes touch). Global overlays (`ToastModalHost`, celebration hosts) are plain in-tree views. Call `toast.*` **before** `router.back()`.
-- Use the shared pieces, don't hand-roll: `Input`, `Button`, `SectionTitle`, `ScaleSliderCard` (the one rating slider), `AppDatePicker`, `YesNoField`, `SettingsSection`/`SettingsRow`, `PillChip`/`ChoiceChips`.
+- Use the shared pieces, don't hand-roll: `Input`, `Button`, `SectionTitle`, `ScaleSliderCard` (the one rating slider), `AppDatePicker`, `YesNoField`, `SettingsSection`/`SettingsRow`, `SelectPill`/`SelectPillGroup` (chips) and `OptionCard`/`OptionCardGroup` (single-choice cards), all in `components/selection/`.
 - `YesNoField` must stay two buttons with an unanswered state. Never a `Switch`.
 - Never pre-fill a value from a previous check-in, and never default a slider to a number: untouched must save as `null`.
 - Header buttons: use `headerRightWithoutGlass()` / `headerLeftWithoutGlass()`, never plain `headerRight`.

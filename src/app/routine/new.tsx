@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 
 import { RoutinePhotosPicker } from '@/components/routine/RoutinePhotosPicker';
 import { WizardFooter } from '@/components/physioVisitWizard/WizardFooter';
+import { OptionCardGroup, SelectPillGroup } from '@/components/selection';
 import { Input } from '@/components/ui/Input';
 import { useGenerateRoutine, type GenerateRoutineInput } from '@/hooks/useGenerateRoutine';
 import { usePhysioAssessments } from '@/hooks/usePhysioAssessments';
@@ -88,26 +89,14 @@ function NewRoutineScreenContent() {
 
           <View className="gap-2">
             <Text className="text-sm font-medium text-strongGray dark:text-white">{t('routine.sourceLabel')}</Text>
-            <View className="flex-row gap-2">
-              {(['manual_input', 'physio_visit', 'photos'] as const).map((option) => {
-                const isActive = source === option;
-                return (
-                  <Pressable
-                    key={option}
-                    onPress={() => setSource(option)}
-                    className={`flex-1 items-center justify-center rounded-lg px-1 py-2.5 ${
-                      isActive ? 'bg-primary dark:bg-primaryDark' : 'bg-primaryMuted dark:bg-primaryMutedDark'
-                    }`}
-                  >
-                    <Text
-                      className={`text-center text-sm font-medium ${isActive ? 'text-white' : 'text-strongGray dark:text-white'}`}
-                    >
-                      {t(SOURCE_LABEL_KEYS[option])}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SelectPillGroup
+              options={(['manual_input', 'physio_visit', 'photos'] as const).map((option) => ({
+                value: option,
+                label: t(SOURCE_LABEL_KEYS[option]),
+              }))}
+              value={source}
+              onChange={setSource}
+            />
           </View>
 
           {source === 'photos' ? (
@@ -133,32 +122,15 @@ function NewRoutineScreenContent() {
               ) : assessments.length === 0 ? (
                 <Text className="text-sm text-gray-500 dark:text-gray">{t('routine.noVisitsYet')}</Text>
               ) : (
-                <View className="gap-2">
-                  {assessments.map((assessment) => {
-                    const isActive = selectedVisitId === assessment.id;
-                    return (
-                      <Pressable
-                        key={assessment.id}
-                        onPress={() => setSelectedVisitId(assessment.id)}
-                        className={`flex-row items-center justify-between rounded-lg border px-4 py-3 ${
-                          isActive
-                            ? 'border-primary bg-primaryMuted dark:border-primaryDark dark:bg-primaryMutedDark'
-                            : 'border-gray-200 bg-surface dark:border-gray-800 dark:bg-surfaceDark'
-                        }`}
-                      >
-                        <View>
-                          <Text className="text-base text-black dark:text-white">
-                            {formatCheckinDate(assessment.visit_date)}
-                          </Text>
-                          {assessment.physio_name && (
-                            <Text className="text-xs text-gray-500 dark:text-gray">{assessment.physio_name}</Text>
-                          )}
-                        </View>
-                        {isActive && <Text className="text-primary dark:text-primaryDark">✓</Text>}
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <OptionCardGroup
+                  options={assessments.map((assessment) => ({
+                    value: assessment.id,
+                    label: formatCheckinDate(assessment.visit_date),
+                    description: assessment.physio_name ?? undefined,
+                  }))}
+                  value={selectedVisitId}
+                  onChange={setSelectedVisitId}
+                />
               )}
             </View>
           )}

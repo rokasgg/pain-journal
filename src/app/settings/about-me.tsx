@@ -1,9 +1,8 @@
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useState, type ReactNode } from 'react';
 
-import { MultiSelectChips } from '@/components/onboarding/MultiSelectChips';
 import { PainLocationsField } from '@/components/onboarding/PainLocationsField';
-import { SingleSelectList } from '@/components/onboarding/SingleSelectList';
+import { cardOptions, OptionCardGroup, pillOptions, SelectPillGroup } from '@/components/selection';
 import { StartingPictureCards } from '@/components/onboarding/StartingPictureCards';
 import {
   EXERCISE_FREQUENCY_OPTIONS,
@@ -75,8 +74,8 @@ function AboutMeForm({ profile }: { profile: Profile }) {
   return (
     <View className="gap-8">
       <Section title={t('aboutMe.purposeTitle')}>
-        <SingleSelectList
-          options={PURPOSE_OPTIONS}
+        <OptionCardGroup
+          options={cardOptions(t, PURPOSE_OPTIONS)}
           value={PURPOSE_OPTIONS.some((o) => o.value === values.primary_goal) ? (values.primary_goal as never) : null}
           onChange={(v) => change({ primary_goal: v })}
         />
@@ -85,17 +84,17 @@ function AboutMeForm({ profile }: { profile: Profile }) {
       <Section title={t('aboutMe.painTitle')}>
         <PainLocationsField value={values.pain_locations ?? []} onChange={(v) => change({ pain_locations: v })} />
         <Question>{t('onboarding.characterQuestion')}</Question>
-        <MultiSelectChips
-          options={PAIN_CHARACTER_OPTIONS}
+        <SelectPillGroup
+          multiple
+          options={[...pillOptions(t, PAIN_CHARACTER_OPTIONS), { value: 'other', label: t('onboarding.characterOther') }]}
           value={values.pain_character ?? []}
           onChange={(v) => change({ pain_character: v })}
-          otherLabelKey="onboarding.characterOther"
         />
       </Section>
 
       <Section title={t('aboutMe.workTitle')}>
-        <SingleSelectList
-          options={WORK_TYPE_OPTIONS}
+        <OptionCardGroup
+          options={cardOptions(t, WORK_TYPE_OPTIONS)}
           value={values.work_type ?? null}
           onChange={(v) =>
             change({
@@ -110,8 +109,8 @@ function AboutMeForm({ profile }: { profile: Profile }) {
             <Question>
               {t(values.work_type === 'sitting' ? 'onboarding.hoursSitting' : 'onboarding.hoursStanding')}
             </Question>
-            <SingleSelectList
-              options={WORK_HOURS_OPTIONS}
+            <OptionCardGroup
+              options={cardOptions(t, WORK_HOURS_OPTIONS)}
               value={values.work_hours ?? null}
               onChange={(v) => change({ work_hours: v })}
             />
@@ -121,14 +120,14 @@ function AboutMeForm({ profile }: { profile: Profile }) {
 
       <Section title={t('aboutMe.stressTitle')}>
         <Question>{t('onboarding.lifeStressQuestion')}</Question>
-        <SingleSelectList
-          options={LIFE_STRESS_OPTIONS}
+        <OptionCardGroup
+          options={cardOptions(t, LIFE_STRESS_OPTIONS)}
           value={values.life_stress ?? null}
           onChange={(v) => change({ life_stress: v })}
         />
         <Question>{t('onboarding.exerciseQuestion')}</Question>
-        <SingleSelectList
-          options={EXERCISE_FREQUENCY_OPTIONS}
+        <OptionCardGroup
+          options={cardOptions(t, EXERCISE_FREQUENCY_OPTIONS)}
           value={values.exercise_frequency ?? null}
           onChange={(v) => change({ exercise_frequency: v })}
         />
@@ -136,8 +135,9 @@ function AboutMeForm({ profile }: { profile: Profile }) {
 
       <Section title={t('aboutMe.hunchesTitle')}>
         <Question>{t('onboarding.hunchesQuestion')}</Question>
-        <MultiSelectChips
-          options={SUSPECTED_TRIGGER_OPTIONS}
+        <SelectPillGroup
+          multiple
+          options={pillOptions(t, SUSPECTED_TRIGGER_OPTIONS)}
           value={values.suspected_triggers ?? []}
           onChange={(v) =>
             change({
@@ -146,8 +146,8 @@ function AboutMeForm({ profile }: { profile: Profile }) {
           }
         />
         <Question>{t('onboarding.worstTimeQuestion')}</Question>
-        <SingleSelectList
-          options={WORST_TIME_OF_DAY_OPTIONS}
+        <OptionCardGroup
+          options={cardOptions(t, WORST_TIME_OF_DAY_OPTIONS)}
           value={values.worst_time_of_day ?? null}
           onChange={(v) => change({ worst_time_of_day: v })}
         />

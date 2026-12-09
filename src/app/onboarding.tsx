@@ -4,14 +4,14 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnalysingAnswers } from '@/components/onboarding/AnalysingAnswers';
-import { MultiSelectChips } from '@/components/onboarding/MultiSelectChips';
+import { OnboardingHeader } from '@/components/onboarding/OnboardingHeader';
 import { OnboardingIntro } from '@/components/onboarding/OnboardingIntro';
+import { OnboardingNextButton } from '@/components/onboarding/OnboardingNextButton';
 import { PainLocationsField } from '@/components/onboarding/PainLocationsField';
-import { SingleSelectList } from '@/components/onboarding/SingleSelectList';
 import { StartingPictureCards } from '@/components/onboarding/StartingPictureCards';
 import { WizardFooter } from '@/components/physioVisitWizard/WizardFooter';
 import { PaywallContent } from '@/components/premium/PaywallContent';
-import { WizardProgress } from '@/components/physioVisitWizard/WizardProgress';
+import { cardOptions, OptionCardGroup, pillOptions, SelectPillGroup } from '@/components/selection';
 import { DatePickerField } from '@/components/ui/DatePickerField';
 import { Input } from '@/components/ui/Input';
 import {
@@ -208,15 +208,18 @@ function buildProfileUpdate(answers: OnboardingAnswers): ProfileUpdate {
   };
 }
 
+// Pure single-choice steps: picking an option advances, so there's no Next.
+const AUTO_ADVANCE_STEPS: ReadonlySet<OnboardingStepKey> = new Set(['purpose', 'ai']);
+
 function StepTitle({ children }: { children: ReactNode }) {
-  return <Text className="text-2xl font-bold text-black dark:text-white">{children}</Text>;
+  return <Text className="text-[28px] font-bold leading-9 text-black dark:text-white">{children}</Text>;
 }
 
 function Question({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
     <View className="gap-1">
       <Text className="text-base font-medium text-black dark:text-white">{children}</Text>
-      {hint && <Text className="text-sm text-inkSecondary dark:text-gray">{hint}</Text>}
+      {hint && <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{hint}</Text>}
     </View>
   );
 }
@@ -259,10 +262,10 @@ export default function OnboardingScreen() {
   // Save everything except onboarding_completed while the analysing screen
   // runs: that flag makes the root layout leave onboarding, so it waits for
   // "Let's start". A failed save goes back to the last question, answers kept.
-  const startAnalysing = async () => {
+  const startAnalysing = async (final: OnboardingAnswers = answers) => {
     setAnswersSaved(false);
     setPhase('analysing');
-    const { error } = await updateProfile.mutateAsync(buildProfileUpdate(answers));
+    const { error } = await updateProfile.mutateAsync(buildProfileUpdate(final));
     if (error) {
       toast.error(error);
       setPhase('questions');
@@ -396,14 +399,15 @@ export default function OnboardingScreen() {
   const canGoNext = canContinue(step, answers);
 
   return (
-    <SafeAreaView className="flex-1 bg-background dark:bg-backgroundDark" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-background dark:bg-backgroundDark" edges={['top', 'bottom']}>
       <Animated.View entering={FadeIn.duration(300)} className="flex-1">
-        <WizardProgress step={stepIndex + 1} totalSteps={ONBOARDING_TOTAL_STEPS} />
+        {/* Back on question 1 returns to the welcome intro. */}
+        <OnboardingHeader step={stepIndex + 1} totalSteps={ONBOARDING_TOTAL_STEPS} onBack={goBack} />
 
         <ScrollView
           {...keepFocusedVisible}
           className="flex-1"
-          contentContainerClassName="gap-6 px-6 py-6"
+          contentContainerClassName="gap-7 px-5 py-6"
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="interactive"
@@ -411,9 +415,11 @@ export default function OnboardingScreen() {
           {step === 'purpose' && (
             <View className="gap-3">
               <StepTitle>{t('onboarding.purposeQuestion')}</StepTitle>
-              <Text className="text-sm text-inkSecondary dark:text-gray">{t('onboarding.purposeHint')}</Text>
-              <SingleSelectList
-                options={PURPOSE_OPTIONS}
+              <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{t('onboarding.purposeHint')}</Text>
+              <OptionCardGroup
+                autoAdvance
+                onAdvance={goNext}
+                options={cardOptions(t, PURPOSE_OPTIONS)}
                 value={answers.primaryGoal}
                 onChange={(v) => set('primaryGoal', v)}
               />
@@ -428,11 +434,11 @@ export default function OnboardingScreen() {
               </View>
               <View className="gap-3">
                 <Question>{t('onboarding.characterQuestion')}</Question>
-                <MultiSelectChips
-                  options={PAIN_CHARACTER_OPTIONS}
+                <SelectPillGroup
+                  multiple
+                  options={[...pillOptions(t, PAIN_CHARACTER_OPTIONS), { value: 'other', label: t('onboarding.characterOther') }]}
                   value={answers.painCharacter}
                   onChange={(v) => set('painCharacter', v)}
-                  otherLabelKey="onboarding.characterOther"
                 />
               </View>
             </>
@@ -451,8 +457,8 @@ export default function OnboardingScreen() {
                   maximumDate={new Date()}
                 />
                 <Text className="text-xs text-inkSecondary dark:text-gray">{t('onboarding.onsetOrApprox')}</Text>
-                <SingleSelectList
-                  options={INJURY_ONSET_PERIOD_OPTIONS}
+                <OptionCardGroup
+                  options={cardOptions(t, INJURY_ONSET_PERIOD_OPTIONS)}
                   value={answers.startPeriod}
                   onChange={(value) => {
                     set('startPeriod', value);
@@ -488,10 +494,10 @@ export default function OnboardingScreen() {
                 <StepTitle>
                   {t(recovery ? 'onboarding.diagnosisQuestion' : 'onboarding.diagnosisQuestionLight')}
                 </StepTitle>
-                <Text className="text-sm text-inkSecondary dark:text-gray">{t('onboarding.diagnosisHint')}</Text>
-                <SingleSelectList
+                <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{t('onboarding.diagnosisHint')}</Text>
+                <OptionCardGroup
                   // "Not yet" first when the user is here to understand their pain.
-                  options={recovery ? DIAGNOSIS_STATUS_OPTIONS : DIAGNOSIS_STATUS_OPTIONS_NOT_YET_FIRST}
+                  options={cardOptions(t, recovery ? DIAGNOSIS_STATUS_OPTIONS : DIAGNOSIS_STATUS_OPTIONS_NOT_YET_FIRST)}
                   value={answers.diagnosisStatus}
                   onChange={(v) => set('diagnosisStatus', v)}
                 />
@@ -510,11 +516,11 @@ export default function OnboardingScreen() {
                   </Text>
                   <View className="gap-3">
                     <Question>{t('onboarding.diagnosedByQuestion')}</Question>
-                    <MultiSelectChips
-                      options={DIAGNOSED_BY_OPTIONS}
-                      value={answers.diagnosedBy ? [answers.diagnosedBy] : []}
-                      // Single choice: the last tapped chip wins.
-                      onChange={(v) => set('diagnosedBy', (v.at(-1) as DiagnosedBy | undefined) ?? null)}
+                    <SelectPillGroup
+                      options={pillOptions(t, DIAGNOSED_BY_OPTIONS)}
+                      value={answers.diagnosedBy}
+                      // Re-tapping the chosen one clears it.
+                      onChange={(v) => set('diagnosedBy', v === answers.diagnosedBy ? null : v)}
                     />
                   </View>
                   <View className="gap-3">
@@ -543,8 +549,8 @@ export default function OnboardingScreen() {
             <>
               <View className="gap-3">
                 <StepTitle>{t('onboarding.workQuestion')}</StepTitle>
-                <SingleSelectList
-                  options={WORK_TYPE_OPTIONS}
+                <OptionCardGroup
+                  options={cardOptions(t, WORK_TYPE_OPTIONS)}
                   value={answers.workType}
                   onChange={(v) => set('workType', v)}
                 />
@@ -554,8 +560,8 @@ export default function OnboardingScreen() {
                   <Question>
                     {t(answers.workType === 'sitting' ? 'onboarding.hoursSitting' : 'onboarding.hoursStanding')}
                   </Question>
-                  <SingleSelectList
-                    options={WORK_HOURS_OPTIONS}
+                  <OptionCardGroup
+                    options={cardOptions(t, WORK_HOURS_OPTIONS)}
                     value={answers.workHours}
                     onChange={(v) => set('workHours', v)}
                   />
@@ -568,16 +574,16 @@ export default function OnboardingScreen() {
             <>
               <View className="gap-3">
                 <StepTitle>{t('onboarding.lifeStressQuestion')}</StepTitle>
-                <SingleSelectList
-                  options={LIFE_STRESS_OPTIONS}
+                <OptionCardGroup
+                  options={cardOptions(t, LIFE_STRESS_OPTIONS)}
                   value={answers.lifeStress}
                   onChange={(v) => set('lifeStress', v)}
                 />
               </View>
               <View className="gap-3">
                 <Question>{t('onboarding.exerciseQuestion')}</Question>
-                <SingleSelectList
-                  options={EXERCISE_FREQUENCY_OPTIONS}
+                <OptionCardGroup
+                  options={cardOptions(t, EXERCISE_FREQUENCY_OPTIONS)}
                   value={answers.exerciseFrequency}
                   onChange={(v) => set('exerciseFrequency', v)}
                 />
@@ -589,9 +595,10 @@ export default function OnboardingScreen() {
             <>
               <View className="gap-3">
                 <StepTitle>{t('onboarding.hunchesQuestion')}</StepTitle>
-                <Text className="text-sm text-inkSecondary dark:text-gray">{t('onboarding.hunchesHint')}</Text>
-                <MultiSelectChips
-                  options={SUSPECTED_TRIGGER_OPTIONS}
+                <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{t('onboarding.hunchesHint')}</Text>
+                <SelectPillGroup
+                  multiple
+                  options={pillOptions(t, SUSPECTED_TRIGGER_OPTIONS)}
                   value={answers.suspectedTriggers}
                   onChange={(v) =>
                     // "I don't know" and the real hunches exclude each other.
@@ -604,8 +611,8 @@ export default function OnboardingScreen() {
               </View>
               <View className="gap-3">
                 <Question>{t('onboarding.worstTimeQuestion')}</Question>
-                <SingleSelectList
-                  options={WORST_TIME_OF_DAY_OPTIONS}
+                <OptionCardGroup
+                  options={cardOptions(t, WORST_TIME_OF_DAY_OPTIONS)}
                   value={answers.worstTimeOfDay}
                   onChange={(v) => set('worstTimeOfDay', v)}
                 />
@@ -617,8 +624,8 @@ export default function OnboardingScreen() {
             <>
               <View className="gap-3">
                 <StepTitle>{t('onboarding.depthQuestion')}</StepTitle>
-                <SingleSelectList
-                  options={CHECKIN_DEPTH_OPTIONS}
+                <OptionCardGroup
+                  options={cardOptions(t, CHECKIN_DEPTH_OPTIONS)}
                   value={answers.checkinDepthPreference}
                   onChange={(v) => set('checkinDepthPreference', v)}
                 />
@@ -627,11 +634,11 @@ export default function OnboardingScreen() {
                 <Question hint={t('onboarding.physioExercisesHint')}>
                   {t('onboarding.physioExercisesQuestion')}
                 </Question>
-                <SingleSelectList
-                  options={[
+                <OptionCardGroup<'yes' | 'no'>
+                  options={cardOptions(t, [
                     { value: 'yes', labelKey: 'common.yes' },
                     { value: 'no', labelKey: 'common.no' },
-                  ]}
+                  ])}
                   value={answers.physioExercises}
                   onChange={(v) => set('physioExercises', v)}
                 />
@@ -643,12 +650,15 @@ export default function OnboardingScreen() {
             <View className="gap-3">
               <StepTitle>{t('onboarding.step4Title')}</StepTitle>
               <Text className="text-base font-medium text-black dark:text-white">{t('onboarding.aiQuestion')}</Text>
-              <Text className="text-sm text-inkSecondary dark:text-gray">{t('onboarding.aiExplanation')}</Text>
-              <SingleSelectList
-                options={[
+              <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{t('onboarding.aiExplanation')}</Text>
+              <OptionCardGroup<'yes' | 'no'>
+                autoAdvance
+                // The pick isn't in `answers` yet when this fires, so pass it along.
+                onAdvance={(v) => startAnalysing({ ...answers, aiInsightsEnabled: v === 'yes' })}
+                options={cardOptions(t, [
                   { value: 'yes', labelKey: 'onboarding.aiYes' },
                   { value: 'no', labelKey: 'onboarding.aiNo' },
-                ]}
+                ])}
                 value={answers.aiInsightsEnabled === null ? null : answers.aiInsightsEnabled ? 'yes' : 'no'}
                 onChange={(v) => set('aiInsightsEnabled', v === 'yes')}
               />
@@ -662,33 +672,14 @@ export default function OnboardingScreen() {
           )}
         </ScrollView>
 
-        <WizardFooter>
-          {/* Back on question 1 returns to the welcome intro. */}
-          <Pressable
-            onPress={goBack}
-            className="flex-1 items-center rounded-lg border border-borderLight py-3 dark:border-borderDark"
-          >
-            <Text className="font-semibold text-black dark:text-white">{t('common.back')}</Text>
-          </Pressable>
-
-          {!isLast ? (
-            <Pressable
-              onPress={goNext}
-              disabled={!canGoNext}
-              className="flex-1 items-center rounded-lg bg-primary py-3 disabled:opacity-50 dark:bg-primaryDark"
-            >
-              <Text className="font-semibold text-white">{t('common.next')}</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={startAnalysing}
-              disabled={!canGoNext}
-              className="flex-1 items-center rounded-lg bg-primary py-3 disabled:opacity-50 dark:bg-primaryDark"
-            >
-              <Text className="font-semibold text-white">{t('onboarding.finish')}</Text>
-            </Pressable>
-          )}
-        </WizardFooter>
+        {/* The single-choice steps move on by themselves after a pick. */}
+        {!AUTO_ADVANCE_STEPS.has(step) && (
+          <OnboardingNextButton
+            label={t(isLast ? 'onboarding.finish' : 'common.next')}
+            disabled={!canGoNext}
+            onPress={() => (isLast ? startAnalysing() : goNext())}
+          />
+        )}
       </Animated.View>
     </SafeAreaView>
   );
