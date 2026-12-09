@@ -119,6 +119,32 @@ export async function getPackages(): Promise<{ packages: PurchasesPackage[]; err
   }
 }
 
+/**
+ * Which products' free trial this Apple ID can still use (a trial is once per
+ * subscription group). Only products reported ELIGIBLE count; if RevenueCat
+ * can't tell (error or UNKNOWN) the trial isn't promised, because Apple would
+ * then charge straight away. The Test Store (dev builds) can't tell, so there
+ * UNKNOWN counts as eligible to keep the trial UI testable.
+ */
+export async function getTrialEligibility(productIds: string[]): Promise<Record<string, boolean>> {
+  const Purchases = await ready();
+  if (!Purchases || productIds.length === 0) return {};
+  try {
+    const result = await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
+    const { INTRO_ELIGIBILITY_STATUS: Status } = Purchases;
+    const eligible: Record<string, boolean> = {};
+    for (const id of productIds) {
+      const status = result[id]?.status;
+      eligible[id] =
+        status === Status.INTRO_ELIGIBILITY_STATUS_ELIGIBLE ||
+        (__DEV__ && status === Status.INTRO_ELIGIBILITY_STATUS_UNKNOWN);
+    }
+    return eligible;
+  } catch {
+    return {};
+  }
+}
+
 export async function purchase(
   pkg: PurchasesPackage,
 ): Promise<{ info: CustomerInfo | null; cancelled: boolean; error: string | null }> {

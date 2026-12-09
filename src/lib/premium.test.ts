@@ -1,4 +1,4 @@
-import { freeHistoryStart, isActiveEntitlement, isHistoryDateLocked, isPremiumFeature } from './premium';
+import { freeHistoryStart, isActiveEntitlement, isHistoryDateLocked, isPremiumFeature, trialLengthDays } from './premium';
 
 describe('freeHistoryStart', () => {
   it('covers 30 days including today', () => {
@@ -44,5 +44,22 @@ describe('isPremiumFeature', () => {
     expect(isPremiumFeature('ai')).toBe(true);
     expect(isPremiumFeature('checkins')).toBe(false);
     expect(isPremiumFeature(undefined)).toBe(false);
+  });
+});
+
+describe('trialLengthDays', () => {
+  it('reads days, weeks, months and years', () => {
+    expect(trialLengthDays({ periodUnit: 'DAY', periodNumberOfUnits: 3 })).toBe(3);
+    expect(trialLengthDays({ periodUnit: 'WEEK', periodNumberOfUnits: 1 })).toBe(7);
+    expect(trialLengthDays({ periodUnit: 'WEEK', periodNumberOfUnits: 2 })).toBe(14);
+    expect(trialLengthDays({ periodUnit: 'MONTH', periodNumberOfUnits: 1 })).toBe(30);
+    expect(trialLengthDays({ periodUnit: 'YEAR', periodNumberOfUnits: 1 })).toBe(365);
+  });
+
+  it('returns null when there is no usable period', () => {
+    expect(trialLengthDays(null)).toBeNull();
+    expect(trialLengthDays(undefined)).toBeNull();
+    expect(trialLengthDays({ periodUnit: 'WEEK', periodNumberOfUnits: 0 })).toBeNull();
+    expect(trialLengthDays({ periodUnit: 'FORTNIGHT', periodNumberOfUnits: 1 })).toBeNull();
   });
 });

@@ -10,7 +10,19 @@ export const FREE_HISTORY_DAYS = 30;
 /** RevenueCat entitlement identifier. Must match the dashboard + edge functions. */
 export const PREMIUM_ENTITLEMENT = 'oakwise_premium';
 
-export const TRIAL_DAYS = 7;
+interface IntroPeriod {
+  periodUnit: string;
+  periodNumberOfUnits: number;
+}
+
+// Length in days of a store free-trial period (App Store Connect intro offer).
+// null when it can't be worked out. Months and years are approximate (30/365).
+export function trialLengthDays(intro: IntroPeriod | null | undefined): number | null {
+  if (!intro || !(intro.periodNumberOfUnits > 0)) return null;
+  const perUnit: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
+  const days = perUnit[intro.periodUnit];
+  return days ? days * intro.periodNumberOfUnits : null;
+}
 
 /** What the user tried to open, so the paywall can lead with it. */
 export type PremiumFeature =

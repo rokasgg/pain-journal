@@ -9,7 +9,8 @@ import { PRIVACY_POLICY_URL, TERMS_URL } from '@/constants/app';
 import { premiumQueryKey } from '@/hooks/usePremium';
 import { useSession } from '@/hooks/useSession';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { getPackages, premiumInfoFrom, purchase, restore, type PurchasesPackage } from '@/lib/purchases';
+import { trialLengthDays } from '@/lib/premium';
+import { getPackages, getTrialEligibility, premiumInfoFrom, purchase, restore, type PurchasesPackage } from '@/lib/purchases';
 import { colors } from '@/lib/theme';
 import { haptics } from '@/utils/haptics';
 import { scheduleTrialEndingReminder } from '@/utils/notifications';
@@ -46,12 +47,17 @@ function annualDiscount(packages: PurchasesPackage[]): number | null {
   return percent > 0 ? percent : null;
 }
 
-function TrialTimeline() {
+function TrialTimeline({ days }: { days: number }) {
   const { t } = useTranslation();
+  // The reminder fires 2 days before the trial ends (scheduleTrialEndingReminder).
+  const remindDay = Math.max(1, days - 2);
   const steps = [
     { title: t('premium.paywall.timeline.todayTitle'), body: t('premium.paywall.timeline.todayBody') },
-    { title: t('premium.paywall.timeline.remindTitle'), body: t('premium.paywall.timeline.remindBody') },
-    { title: t('premium.paywall.timeline.startTitle'), body: t('premium.paywall.timeline.startBody') },
+    {
+      title: t('premium.paywall.timeline.remindTitle', { day: remindDay }),
+      body: t('premium.paywall.timeline.remindBody'),
+    },
+    { title: t('premium.paywall.timeline.startTitle', { days }), body: t('premium.paywall.timeline.startBody') },
   ];
   return (
     <View className="mt-3.5 gap-1.5" accessible accessibilityLabel={steps.map((s) => `${s.title}: ${s.body}`).join('. ')}>
@@ -104,6 +110,8 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
   const [packages, setPackages] = useState<PurchasesPackage[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'purchase' | 'restore' | null>(null);
+  // product id -> can still use the free trial. Empty until loaded: no trial promise meanwhile.
+  const [trialEligible, setTrialEligible] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -113,6 +121,9 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
       setPackages(sorted);
       setSelectedId(sorted[0]?.identifier ?? null);
       if (sorted.length === 0) onUnavailable?.();
+      getTrialEligibility(sorted.map((pkg) => pkg.product.identifier)).then((eligible) => {
+        if (!cancelled) setTrialEligible(eligible);
+      });
     });
     return () => {
       cancelled = true;
@@ -122,7 +133,10 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
   }, []);
 
   const selected = packages?.find((pkg) => pkg.identifier === selectedId) ?? null;
-  const hasTrial = !!selected?.product.introPrice && selected.product.introPrice.price === 0;
+  // The free trial is only promised when the offer is free, its length is
+  // known and this Apple ID can still use it (a trial is once per group).
+  const trialDays = selected?.product.introPrice?.price === 0 ? trialLengthDays(selected.product.introPrice) : null;
+  const hasTrial = !!selected && trialDays !== null && trialEligible[selected.product.identifier] === true;
   const discount = packages ? annualDiscount(packages) : null;
   const locked = disabled || busy !== null;
 
@@ -214,7 +228,7 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
           </View>
         </View>
 
-        {hasTrial && <TrialTimeline />}
+        {hasTrial && trialDays !== null && <TrialTimeline days={trialDays} />}
 
         {packages === null ? (
           <ActivityIndicator className="mt-3.5" color={colors.primary} />
@@ -274,14 +288,14 @@ export function PaywallContent({ subtitle, onClose, closeLabel, onActivated, onU
             <ActivityIndicator color={colors.white} />
           ) : (
             <Text className="text-[17px] font-semibold text-white">
-              {hasTrial ? t('premium.paywall.startTrial') : t('premium.paywall.continue')}
+              {hasTrial ? t('premium.paywall.startTrial', { days: trialDays ?? 0 }) : t('premium.paywall.continue')}
             </Text>
           )}
         </Pressable>
         {selected && (
           <Text className="text-center text-caption text-inkSecondary dark:text-gray">
             {hasTrial
-              ? t('premium.paywall.trialTerms', { price: selected.product.priceString, period })
+              ? t('premium.paywall.trialTerms', { days: trialDays ?? 0, price: selected.product.priceString, period })
               : t('premium.paywall.terms')}
           </Text>
         )}
