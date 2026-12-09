@@ -204,7 +204,7 @@ function buildProfileUpdate(answers: OnboardingAnswers): ProfileUpdate {
     checkin_depth_preference: answers.checkinDepthPreference,
     // "Are you doing exercises from a physio?" is the training switch.
     training_enabled: answers.physioExercises === 'yes',
-    ai_insights_enabled: answers.aiInsightsEnabled ?? true,
+    ai_insights_enabled: answers.aiInsightsEnabled ?? false,
   };
 }
 
@@ -651,7 +651,7 @@ export default function OnboardingScreen() {
             <View className="gap-3">
               <StepTitle>{t('onboarding.step4Title')}</StepTitle>
               <Text className="text-base font-medium text-black dark:text-white">{t('onboarding.aiQuestion')}</Text>
-              <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{t('onboarding.aiExplanation')}</Text>
+              <Text className="text-[15px] leading-5 text-inkSecondary dark:text-gray">{t('onboarding.aiExplanation')} {t('settings.aiInsightsInfo')}</Text>
               <OptionCardGroup<'yes' | 'no'>
                 autoAdvance
                 // The pick isn't in `answers` yet when this fires, so pass it along.

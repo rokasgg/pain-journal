@@ -20,7 +20,7 @@ function PhysioSummaryModalContent() {
 
   const summary = profile?.last_physio_summary ?? null;
   const generatedAt = profile?.last_physio_summary_at ?? null;
-  const aiInsightsEnabled = profile?.ai_insights_enabled ?? true;
+  const aiInsightsEnabled = profile?.ai_insights_enabled ?? false;
 
   return (
     <ScrollView className="flex-1 bg-background dark:bg-backgroundDark" contentContainerClassName="gap-6 px-6 py-6">
@@ -38,6 +38,7 @@ function PhysioSummaryModalContent() {
             </Text>
           )}
           <Text className="text-base leading-6 text-black dark:text-white">{summary}</Text>
+          <Text className="text-xs text-strongGray dark:text-gray">{t('chat.disclaimer')}</Text>
         </View>
       ) : (
         <Text className="text-base text-gray-500 dark:text-gray">{t('physioSummary.noSummaryYet')}</Text>

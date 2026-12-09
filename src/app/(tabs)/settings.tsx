@@ -64,7 +64,7 @@ export default function SettingsScreen() {
   const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const aiInsightsEnabled = profile?.ai_insights_enabled ?? true;
+  const aiInsightsEnabled = profile?.ai_insights_enabled ?? false;
   // Explicit choice always wins over the journey's derived default
   // (lib/journey.ts resolveTrainingEnabled).
   const { trainingEnabled } = useJourney();

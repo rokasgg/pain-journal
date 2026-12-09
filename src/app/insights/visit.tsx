@@ -48,7 +48,7 @@ function VisitScreenContent() {
   const { profile } = useProfile();
   const { trainingEnabled } = useJourney();
   const showPhysio = trainingEnabled || profile?.care_status === 'with_professional';
-  const aiOn = profile?.ai_insights_enabled ?? true;
+  const aiOn = profile?.ai_insights_enabled ?? false;
 
   return (
     <ScrollView className="flex-1 bg-background dark:bg-backgroundDark" contentContainerClassName="gap-7 px-6 py-6">

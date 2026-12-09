@@ -68,7 +68,7 @@ export function JourneyCard({ progressCardRef, onOpenGuide }: JourneyCardProps) 
   const router = useRouter();
   const { state, isLoading } = useJourney();
   const { profile } = useProfile();
-  const aiInsightsEnabled = profile?.ai_insights_enabled ?? true;
+  const aiInsightsEnabled = profile?.ai_insights_enabled ?? false;
   const initialized = useJourneyStore((s) => s.initialized);
   const announced = useJourneyStore((s) => s.announced);
 

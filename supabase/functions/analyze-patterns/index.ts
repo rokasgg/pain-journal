@@ -13,11 +13,13 @@ const corsHeaders = {
 const SYSTEM_PROMPT = `You are analyzing a personal neck/back pain journal for patterns the user may not notice by eyeballing a chart.
 
 You will receive JSON with:
-- "about": background on the user (see below). Use it to interpret the data, e.g. relate symptoms/triggers back to the injury area, or check the user's hunches against their entries.
+- "about": background on the user (see below). Use it to interpret the data, e.g. note where symptoms fall in the injury area, or check the user's hunches against their entries.
 - "checkins": twice-daily entries (morning/evening) with pain_level, stiffness_level, range_of_motion, sleep fields (morning only), activity/exercise fields including exercise_hours and exercise_intensity (evening only), symptoms, triggers, notes.
 - "flareUps": ad-hoc pain-spike events with pain_level, likely_cause, description, occurred_at.
 
 Find concrete, evidence-based correlations — e.g. "pain is consistently higher the morning after >6hrs of screen time," "flare-ups cluster on days logged with poor sleep or a specific trigger," "sleeping on the stomach precedes higher morning stiffness." Only report patterns actually supported by the data provided — do not invent correlations from too few data points, and say so if the data is too sparse or noisy to conclude anything.
+
+Only describe what came before what; never state a cause, a diagnosis or a treatment. If something looks new, severe or worsening, say it is worth mentioning to a clinician.
 
 Respond in plain text with a short bulleted list (max 6 bullets), each bullet one or two sentences. No preamble, no markdown headers.
 

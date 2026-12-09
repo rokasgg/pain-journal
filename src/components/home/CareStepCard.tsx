@@ -28,7 +28,7 @@ export function CareStepCard() {
   const { careStepDue } = useJourney();
   const { profile } = useProfile();
   const updateProfile = useUpdateProfile();
-  const aiInsightsEnabled = profile?.ai_insights_enabled ?? true;
+  const aiInsightsEnabled = profile?.ai_insights_enabled ?? false;
   const [saving, setSaving] = useState<CareStatus | null>(null);
   // Shown right after answering "Not yet", until dismissed — local only, the
   // question itself comes back after the re-ask window.

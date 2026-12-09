@@ -25,7 +25,7 @@ function PatternsModalContent() {
   // model, so nothing else ever triggers one.
   const { run } = useLocalSearchParams<{ run?: string }>();
   const startedRef = useRef(false);
-  const aiAllowed = profile?.ai_insights_enabled ?? true;
+  const aiAllowed = profile?.ai_insights_enabled ?? false;
   useEffect(() => {
     if (run !== '1' || startedRef.current || isProfileLoading || !aiAllowed) return;
     startedRef.current = true;
@@ -35,7 +35,7 @@ function PatternsModalContent() {
 
   const analysis = profile?.last_pattern_analysis ?? null;
   const analyzedAt = profile?.last_pattern_analysis_at ?? null;
-  const aiInsightsEnabled = profile?.ai_insights_enabled ?? true;
+  const aiInsightsEnabled = profile?.ai_insights_enabled ?? false;
 
   return (
     <ScrollView className="flex-1 bg-background dark:bg-backgroundDark" contentContainerClassName="gap-6 px-6 py-6">
@@ -55,6 +55,7 @@ function PatternsModalContent() {
             </Text>
           )}
           <Text className="text-base leading-6 text-black dark:text-white">{analysis}</Text>
+          <Text className="text-xs text-strongGray dark:text-gray">{t('chat.disclaimer')}</Text>
         </View>
       ) : (
         <Text className="text-base text-gray-500 dark:text-gray">

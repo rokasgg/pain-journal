@@ -78,7 +78,7 @@ export function InsightsTools() {
   const latestVisit = assessments[0];
   // Same condition as before: physio visits are Premium.
   const overdue = isPremium && latestVisit ? overdueNextVisit(latestVisit, today) : null;
-  const aiOn = profile?.ai_insights_enabled ?? true;
+  const aiOn = profile?.ai_insights_enabled ?? false;
 
   const experimentDay = running
     ? Math.min(differenceInCalendarDays(parseISO(today), parseISO(running.started_on)) + 1, running.length_days)
