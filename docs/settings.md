@@ -37,9 +37,9 @@ Read this when working on the Settings tab, its sub-pages, reminders, avatars or
   - **Deploy it with `supabase functions deploy delete-account`.** Add any new per-user table to its `USER_TABLES` list.
 - **Launch blocker: health data under the GDPR.** Diagnosis text, MRI notes and stress levels are special-category health data. Before anyone but the owner uses the app, it needs:
   - an explicit consent step that names sending entries, the diagnosis and profile answers to Anthropic when AI is on (the onboarding AI question's `aiExplanation` already says so, but that isn't GDPR consent)
-  - a real privacy policy
+  - a real privacy policy (done: https://oakwise.eu/privacy/)
   - Export my data
-- **Not built yet** (no placeholder rows): **Export my data**, which needs `expo-file-system` + `expo-sharing`. **Privacy policy** still toasts "coming soon" until there's hosted policy text; the App Store requires a real one.
+- **Not built yet** (no placeholder rows): **Export my data**, which needs `expo-file-system` + `expo-sharing`. The **Privacy policy** row opens `PRIVACY_POLICY_URL` (`src/constants/app.ts`).
 
 ## Notifications (`src/utils/notifications.ts`, `src/hooks/useSyncReminderNotifications.ts`)
 - Reminders are **local, on-device notifications** via `expo-notifications` — not remote push. No push tokens are stored; nothing server-side schedules anything. This requires a real dev/EAS build (`eas build --profile development` or `npx expo run:ios`/`run:android`) since native modules don't work in Expo Go.

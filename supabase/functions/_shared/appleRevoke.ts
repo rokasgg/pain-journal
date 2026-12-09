@@ -151,7 +151,15 @@ export async function revokeRefreshToken(
     }),
   });
   // 200 with an empty body, also when the token was already invalid.
-  if (!response.ok) throw new AppleError("revoke", response.status);
+  if (response.ok) return;
+  // 400 invalid_grant: the user already revoked the app in their Apple ID
+  // settings (or the token expired). Nothing is left to revoke, so deleting
+  // the account must go on.
+  if (response.status === 400) {
+    const body = await response.json().catch(() => null);
+    if (body && body.error === "invalid_grant") return;
+  }
+  throw new AppleError("revoke", response.status);
 }
 
 // The ids Supabase stored for this user's Apple identities (Apple's `sub`).

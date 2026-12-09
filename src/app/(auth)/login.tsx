@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { AppleSignInButton } from '@/components/auth/AppleSignInButton';
+import { AuthLegalLinks } from '@/components/auth/AuthLegalLinks';
 import { OakTree } from '@/components/OakTree';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -120,6 +121,8 @@ export default function LoginScreen() {
         />
 
         <AppleSignInButton />
+
+        <AuthLegalLinks />
 
         <Link href="/(auth)/forgot-password" asChild>
           <Pressable className="items-center py-1">

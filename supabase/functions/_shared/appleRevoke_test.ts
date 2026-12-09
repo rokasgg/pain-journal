@@ -5,6 +5,7 @@ import {
   createClientSecret,
   decodeJwtPayload,
   pemToPkcs8,
+  revokeRefreshToken,
 } from "./appleRevoke.ts";
 
 async function makeKey() {
@@ -78,4 +79,27 @@ Deno.test("appleUserIds picks Apple identities only", () => {
     ["001.abc", "001.second"],
   );
   assertEquals(appleUserIds(null), []);
+});
+
+const REVOKE_CONFIG = { teamId: "TEAM123456", keyId: "KEY1234567", clientId: "com.example.app", privateKey: "unused" };
+
+async function revokeWithResponse(response: Response) {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => Promise.resolve(response);
+  try {
+    await revokeRefreshToken("token", REVOKE_CONFIG, "secret");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+Deno.test("revokeRefreshToken treats an already-revoked token (invalid_grant) as success", async () => {
+  await revokeWithResponse(new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }));
+});
+
+Deno.test("revokeRefreshToken still fails on other Apple errors", async () => {
+  await assertRejects(() =>
+    revokeWithResponse(new Response(JSON.stringify({ error: "invalid_client" }), { status: 400 }))
+  );
+  await assertRejects(() => revokeWithResponse(new Response("", { status: 500 })));
 });

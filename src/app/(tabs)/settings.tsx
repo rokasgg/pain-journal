@@ -9,7 +9,7 @@ import { SettingsRow } from '@/components/settings/SettingsRow';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
-import { FEEDBACK_EMAIL } from '@/constants/app';
+import { FEEDBACK_EMAIL, PRIVACY_POLICY_URL } from '@/constants/app';
 import { useJourney } from '@/hooks/useJourney';
 import { usePremium } from '@/hooks/usePremium';
 import { paywallHref } from '@/hooks/usePremiumAction';
@@ -295,7 +295,7 @@ export default function SettingsScreen() {
           <SettingsRow
             icon="document-text-outline"
             title={t('settings.privacyPolicy')}
-            onPress={() => toast.info(t('settings.privacyPolicyComingSoon'))}
+            onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
           />
         </SettingsSection>
 
