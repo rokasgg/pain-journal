@@ -58,6 +58,7 @@ export const en = {
     confirmPasswordLabel: 'Confirm Password',
     createAccount: 'Create Account',
     haveAccountLogin: 'Already have an account? Log In',
+    noCodeHint: 'No code after a minute? You may already have an account with this email. Try logging in.',
     legalPrefix: 'By continuing you agree to the',
     legalTerms: 'Terms',
     legalAnd: 'and the',

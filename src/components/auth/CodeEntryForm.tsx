@@ -170,9 +170,15 @@ export function CodeEntryForm({ email, purpose, onChangeEmail, ownEmail, onLogin
       )}
 
       {onLogin && (
-        <Pressable onPress={onLogin} accessibilityRole="button" className="items-center py-2">
-          <Text className="text-body text-black dark:text-white">{t('auth.haveAccountLogin')}</Text>
-        </Pressable>
+        // Sign-up only. If the email already has an account, no code is sent
+        // (and the app must not say so), so point at logging in without
+        // confirming anything about this email.
+        <View className="gap-1 rounded-2xl bg-surface px-4 py-3 dark:bg-surfaceDark">
+          <Text className="text-center text-label text-inkSecondary dark:text-gray">{t('auth.noCodeHint')}</Text>
+          <Pressable onPress={onLogin} accessibilityRole="button" className="items-center py-1">
+            <Text className="text-body font-semibold text-primary dark:text-primaryDark">{t('auth.haveAccountLogin')}</Text>
+          </Pressable>
+        </View>
       )}
 
       <Text className="text-center text-caption text-strongGray dark:text-gray">{t('auth.verifyHint')}</Text>

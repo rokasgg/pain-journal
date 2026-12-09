@@ -1,6 +1,6 @@
 import { endOfDay, parseISO } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { CheckinForm, type CheckinFormData } from '@/components/checkin/CheckinForm';
@@ -23,19 +23,15 @@ export default function BackfillModal() {
   const { eveningUnlocked } = useTodayStatus();
   const today = useToday();
   const [checkinDate, setCheckinDate] = useState<string>(today);
-  const [checkinType, setCheckinType] = useState<CheckinType>('morning');
+  const [chosenType, setChosenType] = useState<CheckinType>('morning');
   const [showAlreadyLoggedModal, setShowAlreadyLoggedModal] = useState(false);
 
   // Evening check-in for *today* is time-gated the same as on Home — but
   // backfilling a past day's evening is always fine, since the evening has
   // clearly already happened by the time it's being backfilled.
   const isEveningLockedForDate = checkinDate === today && !eveningUnlocked;
-
-  useEffect(() => {
-    if (isEveningLockedForDate && checkinType === 'evening') {
-      setCheckinType('morning');
-    }
-  }, [isEveningLockedForDate, checkinType]);
+  // Derived, not synced in an effect: a locked evening falls back to morning.
+  const checkinType: CheckinType = isEveningLockedForDate && chosenType === 'evening' ? 'morning' : chosenType;
 
   const { checkins: checkinsForDate } = useCheckinsForDate(checkinDate);
   const existingCheckin = checkinsForDate.find((checkin) => checkin.type === checkinType);
@@ -97,7 +93,7 @@ export default function BackfillModal() {
                   disabled: option === 'evening' && isEveningLockedForDate,
                 }))}
                 value={checkinType}
-                onChange={setCheckinType}
+                onChange={setChosenType}
               />
               {isEveningLockedForDate && (
                 <Text className="text-sm text-gray dark:text-gray">

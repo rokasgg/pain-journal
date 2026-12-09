@@ -60,6 +60,7 @@ export const lt: typeof en = {
     confirmPasswordLabel: 'Pakartokite slaptažodį',
     createAccount: 'Sukurti paskyrą',
     haveAccountLogin: 'Jau turite paskyrą? Prisijunkite',
+    noCodeHint: 'Po minutės kodo nėra? Su šiuo el. paštu galbūt jau turite paskyrą. Pabandykite prisijungti.',
     legalPrefix: 'Tęsdami sutinkate su',
     legalTerms: 'Sąlygomis',
     legalAnd: 'ir',
