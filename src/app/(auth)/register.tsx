@@ -107,12 +107,6 @@ export default function RegisterScreen() {
 
         <AppleSignInButton prominent />
 
-        <View className="flex-row items-center gap-3">
-          <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
-          <Text className="text-[13px] text-inkSecondary dark:text-gray">{t('auth.orWithEmail')}</Text>
-          <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
-        </View>
-
         <Controller
           control={control}
           name="name"

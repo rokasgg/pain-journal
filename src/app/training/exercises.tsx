@@ -1,9 +1,9 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ExerciseSearchField } from '@/components/training/ExerciseSearchField';
 import { BodyAreaIcon } from '@/components/training/BodyAreaIcon';
 import { PremiumBadge } from '@/components/premium/PremiumBadge';
 import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
@@ -15,14 +15,14 @@ import { paywallHref } from '@/hooks/usePremiumAction';
 import { usePresets } from '@/hooks/useRoutines';
 import { useWeeklyTraining } from '@/hooks/useWeeklyTraining';
 import { exerciseArea } from '@/lib/exerciseBodyArea';
+import { filterExercises, GROUPING_MIN_EXERCISES, groupExercisesByArea } from '@/lib/exerciseGroups';
 import { formatCount } from '@/lib/i18n/plural';
 import { useTranslation } from '@/lib/i18n/useTranslation';
-import { colors } from '@/lib/theme';
+import type { Exercise } from '@/types/database.types';
 
 // "My exercises": the library, the presets that pre-tick a set of it, and
 // the (Premium) import from a physio sheet / visit / description. All of
 // this except the import is free.
-const COLLAPSED_EXERCISES = 5;
 
 export default function MyExercisesScreen() {
   const router = useRouter();
@@ -32,7 +32,7 @@ export default function MyExercisesScreen() {
   const { presets, isLoading: presetsLoading } = usePresets();
   const insets = useSafeAreaInsets();
   const { progress, goal, setGoal } = useWeeklyTraining();
-  const [showAllExercises, setShowAllExercises] = useState(false);
+  const [query, setQuery] = useState('');
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
   const goalActions: ActionSheetAction[] = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
     label: t('training.goalOption', { count: n }),
@@ -41,7 +41,18 @@ export default function MyExercisesScreen() {
       void setGoal(n);
     },
   }));
-  const visibleExercises = showAllExercises ? exercises : exercises.slice(0, COLLAPSED_EXERCISES);
+  // Long libraries: search + body-area sections. Short ones stay one list.
+  const isLong = exercises.length > GROUPING_MIN_EXERCISES;
+  const searching = isLong && query.trim().length > 0;
+  const exerciseSections: { key: string; title?: string; items: Exercise[] }[] = !isLong
+    ? [{ key: 'all', items: exercises }]
+    : searching
+      ? [{ key: 'matches', items: filterExercises(exercises, query) }]
+      : groupExercisesByArea(exercises).map((group) => ({
+          key: group.area ?? 'other',
+          title: group.area ? t(`training.bodyAreas.${group.area}`) : t('training.areaOther'),
+          items: group.exercises,
+        }));
   const libraryIds = new Set(exercises.map((exercise) => exercise.id));
 
   if (exercisesLoading || presetsLoading) {
@@ -89,39 +100,32 @@ export default function MyExercisesScreen() {
           ]}
         </SettingsSection>
 
-        <SettingsSection title={t('training.exercisesSection')} footer={t('training.exercisesFooter')}>
-          {[
-            ...visibleExercises.map((exercise) => (
-              <SettingsRow
-                key={exercise.id}
-                leading={<BodyAreaIcon area={exerciseArea(exercise)} />}
-                title={exercise.name}
-                subtitle={[exercise.target_sets_reps, exercise.muscle_group].filter(Boolean).join(' · ') || undefined}
-                onPress={() => router.push(`/training/exercise/${exercise.id}` as Href)}
-              />
-            )),
-            ...(exercises.length > COLLAPSED_EXERCISES
-              ? [
-                  <SettingsRow
-                    key="toggle"
-                    title={
-                      showAllExercises
-                        ? t('training.showLessExercises')
-                        : t('training.showAllExercises', { count: exercises.length })
-                    }
-                    accessory={<Ionicons name={showAllExercises ? 'chevron-up' : 'chevron-down'} size={18} color={colors.gray} />}
-                    onPress={() => setShowAllExercises((value) => !value)}
-                  />,
-                ]
-              : []),
-            <SettingsRow
-              key="new"
-              icon="add"
-              title={t('training.newExercise')}
-              onPress={() => router.push('/training/exercise/new' as Href)}
-            />,
-          ]}
-        </SettingsSection>
+        <View className="gap-4">
+          {isLong && <ExerciseSearchField value={query} onChangeText={setQuery} />}
+          {exerciseSections.map((section, index) => (
+            <SettingsSection
+              key={section.key}
+              title={section.title ?? (index === 0 ? t('training.exercisesSection') : undefined)}
+              footer={index === exerciseSections.length - 1 ? t('training.exercisesFooter') : undefined}
+            >
+              {section.items.map((exercise) => (
+                <SettingsRow
+                  key={exercise.id}
+                  leading={<BodyAreaIcon area={exerciseArea(exercise)} />}
+                  title={exercise.name}
+                  subtitle={[exercise.target_sets_reps, exercise.muscle_group].filter(Boolean).join(' · ') || undefined}
+                  onPress={() => router.push(`/training/exercise/${exercise.id}` as Href)}
+                />
+              ))}
+            </SettingsSection>
+          ))}
+          {searching && exerciseSections[0].items.length === 0 && (
+            <Text className="text-label text-gray">{t('training.noMatches')}</Text>
+          )}
+          <SettingsSection>
+            <SettingsRow icon="add" title={t('training.newExercise')} onPress={() => router.push('/training/exercise/new' as Href)} />
+          </SettingsSection>
+        </View>
 
         <SettingsSection footer={t('training.importBody')}>
           <SettingsRow

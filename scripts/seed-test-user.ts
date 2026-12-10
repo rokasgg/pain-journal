@@ -8,6 +8,8 @@
  *   --password <pw>    default PainJournal123!
  *   --days <n>         logged history length, default 365 (try 2, 6, 13 to sit just before an unlock)
  *   --free             no Premium subscription row
+ *   --week-trained <n> (needs --days 46+) exactly n workouts earlier THIS week (Mon..yesterday), none today. With the
+ *                      default goal of 3, use 2, then log one workout to see the weekly-goal celebration
  *   --seed <n>         random seed, default 42 (same seed = same data)
  *
  * .env.seed (git-ignored) needs:
@@ -27,7 +29,7 @@
  * follow-up step).
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { addDays, format, subDays } from 'date-fns';
+import { addDays, format, startOfWeek, subDays } from 'date-fns';
 import type {
   CheckinInsert,
   CompletedExercise,
@@ -49,6 +51,7 @@ const EMAIL = arg('email') ?? 'seed+year@example.com';
 const PASSWORD = arg('password') ?? 'PainJournal123!';
 const DAYS = Math.max(0, Number(arg('days') ?? 365));
 const PREMIUM = !flag('free');
+const WEEK_TRAINED = arg('week-trained') === undefined ? null : Math.max(0, Number(arg('week-trained')));
 const SEED = Number(arg('seed') ?? 42);
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -578,6 +581,29 @@ async function main() {
         general_note: null,
         pain_before: before,
         pain_after: after,
+      });
+    }
+  }
+
+  // --week-trained n: this week (Mon..yesterday) holds exactly n workouts, today none.
+  if (WEEK_TRAINED !== null) {
+    if (routineIds.length === 0) throw new Error('--week-trained needs the exercise library, which is only seeded with --days 46 or more.');
+    const weekStart = startOfWeek(today, { weekStartsOn: 1 });
+    for (let i = logRows.length - 1; i >= 0; i--) if (new Date(logRows[i].logged_at as string) >= weekStart) logRows.splice(i, 1);
+    const daysBefore = Math.round((today.getTime() - weekStart.getTime()) / 86_400_000);
+    const count = Math.min(WEEK_TRAINED, daysBefore);
+    if (count < WEEK_TRAINED) console.warn(`Only ${daysBefore} day(s) of this week are before today; seeded ${count} workout(s).`);
+    for (let d = 0; d < count; d++) {
+      const routine = routineIds[d % routineIds.length];
+      logRows.push({
+        user_id: userId,
+        routine_id: routine.id,
+        logged_at: iso(at(addDays(weekStart, d), 18, 0)),
+        status: 'FULL',
+        completed_exercises: routine.exercises.map((ex) => ({ exercise_id: ex.id, name: ex.name, completed: true, pain_discomfort_level: 1, flagged_pain: false, note: null })),
+        general_note: null,
+        pain_before: 4,
+        pain_after: 3,
       });
     }
   }

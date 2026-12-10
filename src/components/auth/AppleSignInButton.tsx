@@ -14,7 +14,8 @@ import { toast } from '@/utils/toast';
 // this: logo + "Continue with Apple", black on light, white on dark) so the
 // label follows the in-app language and it matches the primary Button's size.
 // `prominent` (login): the button comes first, so no "or" divider above it,
-// and it is 52pt tall with an 18pt radius.
+// and it is 52pt tall with an 18pt radius. It brings its own "or with email"
+// divider below, so the divider disappears together with the button.
 export function AppleSignInButton({ prominent = false }: { prominent?: boolean }) {
   const { t } = useTranslation();
   const isDark = useColorScheme() === 'dark';
@@ -76,6 +77,13 @@ export function AppleSignInButton({ prominent = false }: { prominent?: boolean }
           </>
         )}
       </Pressable>
+      {prominent && (
+        <View className="flex-row items-center gap-3">
+          <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
+          <Text className="text-[13px] text-inkSecondary dark:text-gray">{t('auth.orWithEmail')}</Text>
+          <View className="h-px flex-1 bg-borderLight dark:bg-borderDark" />
+        </View>
+      )}
     </View>
   );
 }

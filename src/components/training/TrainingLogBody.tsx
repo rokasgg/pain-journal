@@ -6,12 +6,16 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SelectPill } from '@/components/selection';
 import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
 import { PremiumBadge } from '@/components/premium/PremiumBadge';
+import { ExerciseAreaHeader } from '@/components/training/ExerciseAreaHeader';
+import { ExerciseSearchField } from '@/components/training/ExerciseSearchField';
 import { TrainingChecklist } from '@/components/training/TrainingChecklist';
 import { Input } from '@/components/ui/Input';
 import { useCreateExercise, useExercises } from '@/hooks/useExercises';
 import { usePremium } from '@/hooks/usePremium';
 import { paywallHref } from '@/hooks/usePremiumAction';
+import { useExerciseLogHistory } from '@/hooks/useExerciseLogs';
 import { useShownPresets } from '@/hooks/useRoutines';
+import { filterExercises, GROUPING_MIN_EXERCISES, groupExercisesByArea, recentExerciseIds } from '@/lib/exerciseGroups';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import {
@@ -72,6 +76,8 @@ export function TrainingLogBody({ value, onChange }: TrainingLogBodyProps) {
   const { exercises, isLoading } = useExercises();
   const { presets } = useShownPresets();
   const createExercise = useCreateExercise();
+  const { logs } = useExerciseLogHistory(84);
+  const [query, setQuery] = useState('');
 
   const [newName, setNewName] = useState('');
   const [feelOpen, setFeelOpen] = useState(
@@ -83,6 +89,18 @@ export function TrainingLogBody({ value, onChange }: TrainingLogBodyProps) {
   const presetChips = presets
     .map((preset) => ({ ...preset, ids: preset.exercise_ids.filter((id) => libraryIds.has(id)) }))
     .filter((preset) => preset.ids.length > 0);
+
+  // A long library gets search, a "Recent" shortcut and body-area groups; a
+  // short one stays one plain list.
+  const isLong = exercises.length > GROUPING_MIN_EXERCISES;
+  const searching = isLong && query.trim().length > 0;
+  const matches = searching ? filterExercises(exercises, query) : exercises;
+  const groups = isLong && !searching ? groupExercisesByArea(exercises) : [];
+  const recent = isLong && !searching
+    ? recentExerciseIds(logs, 5)
+        .map((id) => exercises.find((exercise) => exercise.id === id))
+        .filter((exercise): exercise is Exercise => !!exercise)
+    : [];
 
   const setDraft = (draft: TrainingDraft) => onChange({ ...value, draft });
 
@@ -130,10 +148,35 @@ export function TrainingLogBody({ value, onChange }: TrainingLogBodyProps) {
 
       <View className="gap-2">
         <Text className="text-heading text-black dark:text-white">{t('training.whatDidYouDo')}</Text>
-        {exercises.length > 0 ? (
-          <TrainingChecklist exercises={exercises} draft={value.draft} onChange={setDraft} />
-        ) : (
+        {isLong && <ExerciseSearchField value={query} onChangeText={setQuery} />}
+        {exercises.length === 0 ? (
           <Text className="text-label text-gray">{t('training.noExercisesYet')}</Text>
+        ) : searching ? (
+          matches.length > 0 ? (
+            <TrainingChecklist exercises={matches} draft={value.draft} onChange={setDraft} />
+          ) : (
+            <Text className="text-label text-gray">{t('training.noMatches')}</Text>
+          )
+        ) : isLong ? (
+          <View className="gap-4">
+            {recent.length > 0 && (
+              <View className="gap-2">
+                <View className="flex-row items-center gap-2 px-1">
+                  <Ionicons name="time-outline" size={20} color={colors.accent} />
+                  <Text className="text-label font-semibold uppercase text-strongGray dark:text-gray">{t('training.recent')}</Text>
+                </View>
+                <TrainingChecklist exercises={recent} draft={value.draft} onChange={setDraft} />
+              </View>
+            )}
+            {groups.map((group) => (
+              <View key={group.area ?? 'other'} className="gap-2">
+                <ExerciseAreaHeader area={group.area} count={group.exercises.length} />
+                <TrainingChecklist exercises={group.exercises} draft={value.draft} onChange={setDraft} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <TrainingChecklist exercises={exercises} draft={value.draft} onChange={setDraft} />
         )}
 
         <View className="flex-row items-center gap-2">

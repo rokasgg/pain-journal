@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ScaleSliderCard } from '@/components/checkin/ScaleSliderCard';
+import { BodyAreaIcon } from '@/components/training/BodyAreaIcon';
 import { Input } from '@/components/ui/Input';
+import { exerciseArea } from '@/lib/exerciseBodyArea';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { colors } from '@/lib/theme';
 import { setDetail, toggleTicked, type TrainingDraft } from '@/lib/trainingLog';
@@ -43,7 +45,7 @@ export function TrainingChecklist({ exercises, draft, onChange }: TrainingCheckl
 
         return (
           <View key={exercise.id}>
-            {index > 0 && <View className="ml-14 h-px bg-borderLight dark:bg-borderDark" />}
+            {index > 0 && <View className="ml-4 h-px bg-borderLight dark:bg-borderDark" />}
             <View className="flex-row items-center gap-2 px-4 py-3">
               <Pressable
                 onPress={() => {
@@ -60,6 +62,7 @@ export function TrainingChecklist({ exercises, draft, onChange }: TrainingCheckl
                   size={26}
                   color={ticked ? colors.accent : colors.gray}
                 />
+                <BodyAreaIcon area={exerciseArea(exercise)} size={24} />
                 <View className="flex-1">
                   <Text className="text-body text-black dark:text-white">{exercise.name}</Text>
                   {subtitle.length > 0 && <Text className="text-caption text-gray">{subtitle}</Text>}
