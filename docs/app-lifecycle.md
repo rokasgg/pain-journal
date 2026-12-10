@@ -29,3 +29,8 @@ Read this when working on app resume, the day-change logic, the iOS privacy cove
 
 ## Profile load failure
 - If a signed-in user's profile can't be loaded (offline cold start, server error) `useProfile()` reports `isError` and the root layout shows `ProfileLoadError` (retry) instead of treating it as "not onboarded": finishing onboarding would overwrite the real profile, including the AI consent flag. A genuinely missing row (no error) still goes to onboarding.
+
+## Network awareness
+- `utils/network.ts` (the only importer of `@react-native-community/netinfo`, loaded with a guarded dynamic import) feeds TanStack's `onlineManager`. Offline, queries pause instead of failing; they resume and fetch when the connection returns.
+- A paused profile query counts as a failed load (`isPaused` in `useProfile`), so an offline cold start shows `ProfileLoadError` at once and continues by itself when back online. Never treat a missing profile as "not onboarded".
+- Needs a native rebuild (new native module). The 5 s splash cap stays as the fallback for "connected but unreachable".

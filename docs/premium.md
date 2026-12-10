@@ -52,3 +52,7 @@ Read this when working on Premium gates, the paywall, RevenueCat or subscription
 - **Not built yet:** a "Try Premium" CTA on the journey's "✨ New" cards for features that are also Premium, and Android (Play Billing via RevenueCat).
 - **Paywall layout:** the hero, benefits and trial timeline scroll; the **plan cards, the Continue button, terms and links are pinned at the bottom**, so the prices are always visible (the cards used to sit in the scroll area and got cut off by the footer on normal iPhones).
 
+
+## Welcome screen and splash cap
+- After a purchase/restore on `/paywall`, the route swaps to `PremiumWelcome` (oak, unlocked benefits, "Start exploring") instead of a toast; it is an in-tree view, not a `<Modal>`. Onboarding's paywall still goes straight to Home (Home opens its own welcome guide).
+- Root layout: the secondary prefetches (today's check-ins, premium) hold the splash for at most 5 s, and the profile query retries once, so an offline cold start reaches `ProfileLoadError` within seconds.

@@ -1556,6 +1556,12 @@ export const lt: typeof en = {
       bodyUnderstand: 'Sužinokite, kas būna prieš paūmėjimus ir kas, atrodo, padeda.',
       notNow: 'Ne dabar',
     },
+    welcome: {
+      title: 'Sveiki atvykę į Premium',
+      restoredTitle: 'Premium sugrįžo',
+      subtitle: 'Ačiū, kad palaikote Oakwise. Štai kas jums dabar atsivėrė:',
+      cta: 'Pradėti tyrinėti',
+    },
     paywall: {
       eyebrow: 'Oakwise Premium',
       subtitle: 'Kasdienės registracijos visada nemokamos.',

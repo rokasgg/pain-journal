@@ -1550,6 +1550,12 @@ export const en = {
       bodyUnderstand: 'Find out what comes before your flare-ups, and what seems to help.',
       notNow: 'Not now',
     },
+    welcome: {
+      title: 'Welcome to Premium',
+      restoredTitle: 'Premium is back',
+      subtitle: 'Thank you for supporting Oakwise. Here is what just opened up for you:',
+      cta: 'Start exploring',
+    },
     paywall: {
       eyebrow: 'Oakwise Premium',
       subtitle: 'Daily check-ins are always free.',

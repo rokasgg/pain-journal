@@ -22,6 +22,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useSession } from '@/hooks/useSession';
 import { useSyncReminderNotifications } from '@/hooks/useSyncReminderNotifications';
 import { resolveAuthRedirect } from '@/lib/authRedirect';
+import { startNetworkMonitoring } from '@/utils/network';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { queryClient } from '@/lib/queryClient';
 import { initSentry, setSentryUser, wrapWithSentry } from '@/lib/sentry';
@@ -47,7 +48,7 @@ const MODAL_SHEET_ROUTES = new Set([
 
 function RootLayoutNav() {
   const { session, isLoading, passwordRecovery } = useSession();
-  const { profile, isLoading: profileLoading, isError: profileFailed, refetch: refetchProfile } = useProfile();
+  const { profile, isLoading: profileLoading, isError: profileFailed, isPaused: profilePaused, refetch: refetchProfile } = useProfile();
   const { isLoading: todayLoading } = useTodayCheckins();
   // Also a prefetch, like profile: gates know the entitlement before Home shows.
   const { isLoading: premiumLoading } = usePremium();
@@ -55,6 +56,14 @@ function RootLayoutNav() {
   const segments = useSegments();
   const router = useRouter();
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
+  // Offline cold start: don't let the secondary prefetches (today's check-ins,
+  // premium) hold the splash forever; after a few seconds they load in the
+  // background and the profile error screen / Home can show.
+  const [splashPatienceOver, setSplashPatienceOver] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSplashPatienceOver(true), 5000);
+    return () => clearTimeout(id);
+  }, []);
   const isDark = useColorScheme() === 'dark';
   // Tracks whether the *previous* render had a session, so we can tell a
   // fresh sign-in (null -> session) apart from every other re-render.
@@ -62,6 +71,7 @@ function RootLayoutNav() {
 
   useSyncReminderNotifications();
   useAppLifecycle();
+  useEffect(() => startNetworkMonitoring(), []);
   usePremiumLifecycle();
 
   useEffect(() => {
@@ -103,7 +113,7 @@ function RootLayoutNav() {
   // onboarded yet" rather than crashing the redirect logic.
   // A failed load (offline cold start) is not "not onboarded": finishing
   // onboarding would overwrite the real profile, consent flag included.
-  const profileLoadFailed = isAuthenticated && profileFailed && !profile;
+  const profileLoadFailed = isAuthenticated && (profileFailed || profilePaused) && !profile;
   const needsOnboarding = isAuthenticated && !profileLoadFailed && !profile?.onboarding_completed;
 
   // All redirect rules live in lib/authRedirect.ts (tested). Cast: the
@@ -123,7 +133,8 @@ function RootLayoutNav() {
     if (redirectTarget) router.replace(redirectTarget as Href);
   }, [redirectTarget, router]);
 
-  const showSplash = isLoading || profileLoading || todayLoading || premiumLoading || !minTimeElapsed;
+  const prefetching = !splashPatienceOver && (todayLoading || premiumLoading);
+  const showSplash = isLoading || profileLoading || prefetching || !minTimeElapsed;
 
   if (showSplash) {
     return <AppSplashScreen />;
