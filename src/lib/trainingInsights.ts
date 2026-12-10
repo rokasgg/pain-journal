@@ -34,6 +34,22 @@ function countInWeek(trained: Set<string>, weekStart: Date): number {
   return count;
 }
 
+// An acorn is a week (Monday start) in which the weekly goal was reached: at
+// least `goal` distinct trained days. There is no goal history, so every week
+// is judged against the current goal. Rest days and missed weeks cost nothing.
+export function acornCount(logs: Pick<ExerciseLog, 'logged_at' | 'status'>[], goal: number): number {
+  const perWeek = new Map<string, number>();
+  trainedDaySet(logs).forEach((day) => {
+    const week = dateKey(startOfWeek(parseISO(day), { weekStartsOn: 1 }));
+    perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
+  });
+  let acorns = 0;
+  perWeek.forEach((days) => {
+    if (days >= goal) acorns += 1;
+  });
+  return acorns;
+}
+
 export interface WeeklyTrainingProgress {
   trainedDays: string[]; // this week's trained days, yyyy-MM-dd, ascending
   count: number;

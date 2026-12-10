@@ -117,6 +117,12 @@ export interface TrainingCelebration {
   goal: number;
   /** True when this workout added a training day (its drop pops in). */
   counted: boolean;
+  /** True when this very workout is the one that reached the weekly goal (grows a new acorn). */
+  goalReached: boolean;
+  /** Acorns collected after this workout (one per week that met the goal); null while loading. */
+  acorns: number | null;
+  /** Pain before/after, only when it went down (never shown for equal or higher). */
+  painDrop: { before: number; after: number } | null;
 }
 
 /**
@@ -129,8 +135,41 @@ export function buildTrainingCelebration(input: {
   weekCountBefore: number | null;
   goal: number;
   wateredToday: boolean;
+  painBefore?: number | null;
+  painAfter?: number | null;
+  /** Acorns collected before this workout (null if not loaded). */
+  acornsBefore?: number | null;
 }): TrainingCelebration {
   const counted = !input.wateredToday;
   const sessions = input.weekCountBefore === null ? null : input.weekCountBefore + (counted ? 1 : 0);
-  return { stage: input.stage, sessions, goal: Math.max(1, input.goal), counted };
+  const goal = Math.max(1, input.goal);
+  // Only the workout that crosses the line grows the acorn (one per week);
+  // later ones that week are plain waterings.
+  const goalReached = sessions !== null && input.weekCountBefore !== null && input.weekCountBefore < goal && sessions >= goal;
+  const { painBefore, painAfter } = input;
+  const painDrop =
+    painBefore != null && painAfter != null && painAfter < painBefore ? { before: painBefore, after: painAfter } : null;
+  const acorns = input.acornsBefore == null ? null : input.acornsBefore + (goalReached ? 1 : 0);
+  return { stage: input.stage, sessions, goal, counted, goalReached, acorns, painDrop };
+}
+
+/**
+ * Where the new weekly acorn appears on the tree before it falls, as a
+ * percentage of the watering canvas (the tree image box). Tweak freely: x/y
+ * are the acorn's nut centre. It then drops to the ground beside the trunk
+ * (see `acornLanding`). Mighty's spot is on a free part of its canopy; the
+ * other stages are read off their art and not yet checked on a device.
+ */
+export const NEW_ACORN_SPOTS: Record<OakStage, { x: number; y: number }> = {
+  1: { x: 52, y: 85 },
+  2: { x: 47, y: 74 },
+  3: { x: 47, y: 62 },
+  4: { x: 47, y: 36 },
+  5: { x: 62, y: 34 },
+};
+
+/** Where the fallen acorn rests, in watering-canvas units: on the ground, right of the trunk. */
+export function acornLanding(stage: OakStage): OakPoint {
+  const { cx, cy, rx } = OAK_STAGES[stage].soil;
+  return { x: cx + rx * 0.72, y: cy + 3 };
 }

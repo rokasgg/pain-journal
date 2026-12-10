@@ -19,6 +19,14 @@ const MOMENT_KEYS: Record<Moment, string> = {
   training: 'dev.oakPreview.training',
 };
 
+// Training outcomes to preview (weekly goal 3): reaches the goal (new acorn),
+// still short of it, and above it.
+const TRAINING_SCENARIOS = {
+  goal: { label: 'Goal 3/3', sessions: 3, goalReached: true },
+  progress: { label: '2/3', sessions: 2, goalReached: false },
+  above: { label: 'Above 4/3', sessions: 4, goalReached: false },
+} as const;
+
 function Chip({
   label,
   selected,
@@ -52,6 +60,8 @@ export default function OakCelebrationsPreview() {
   const [moment, setMoment] = useState<Moment>('morning');
   const [stage, setStage] = useState<OakStage>(1);
   const [replay, setReplay] = useState(0);
+  const [scenarioKey, setScenarioKey] = useState<keyof typeof TRAINING_SCENARIOS>('goal');
+  const scenario = TRAINING_SCENARIOS[scenarioKey];
   const [skipped, setSkipped] = useState(false);
   const skyColor = useSkyColor(moment === 'morning' ? 'morning' : 'evening');
 
@@ -91,6 +101,21 @@ export default function OakCelebrationsPreview() {
             />
           ))}
         </View>
+        {moment === 'training' && (
+          <View className="flex-row flex-wrap gap-2">
+            {(Object.keys(TRAINING_SCENARIOS) as (keyof typeof TRAINING_SCENARIOS)[]).map((key) => (
+              <Chip
+                key={key}
+                label={TRAINING_SCENARIOS[key].label}
+                selected={key === scenarioKey}
+                onPress={() => {
+                  setScenarioKey(key);
+                  again();
+                }}
+              />
+            ))}
+          </View>
+        )}
         <View className="flex-row flex-wrap gap-2">
           {OAK_STAGE_LIST.map((value) => (
             <Chip
@@ -117,7 +142,17 @@ export default function OakCelebrationsPreview() {
         </Pressable>
       ) : (
         <View className="flex-1 py-4">
-          <WateringCelebration key={replay} stage={stage} sessions={2} goal={3} counted onDone={again} />
+          <WateringCelebration
+            key={replay}
+            stage={stage}
+            sessions={scenario.sessions}
+            goal={3}
+            counted
+            goalReached={scenario.goalReached}
+            acorns={12}
+            painDrop={{ before: 5, after: 3 }}
+            onDone={again}
+          />
         </View>
       )}
 

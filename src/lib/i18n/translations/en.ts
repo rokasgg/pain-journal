@@ -1,5 +1,6 @@
 export const en = {
   common: {
+    clear: 'Clear',
     notAnswered: 'Not answered',
     typeToConfirm: 'Type {{phrase}} to confirm',
     close: 'Close',
@@ -143,8 +144,15 @@ export const en = {
     watered: 'Watered!',
     wateredBody: 'Routine done. Your {{stage}} drank it all up.',
     alreadyWatered: 'Already watered today. Your oak grows once a day.',
-    weekProgress: '{{count}} of {{total}} training days this week',
-    weekGoalMet: 'Weekly goal reached 🎉 {{count}} of {{total}}',
+    painDrop: 'Pain {{before}} → {{after}}, nice.',
+    goalReachedTitle: 'Weekly goal reached',
+    goalReachedBody: '{{count}} of {{total}} workouts · your oak grew a new acorn',
+    acornsCollected: '{{count}} acorns collected',
+    acornsCollectedOne: '{{count}} acorn collected',
+    moreToGoal: '{{count}} more to your weekly goal',
+    aboveGoal: 'Above goal: {{count}} of {{total}}',
+    dropsA11y: '{{done}} of {{goal}} workouts',
+    acornA11y: 'A new acorn',
     tapToSkip: 'Tap to skip',
   },
   dev: {
@@ -1363,6 +1371,11 @@ export const en = {
     minutes: '{{m}} min',
   },
   training: {
+    searchPlaceholder: 'Find an exercise',
+    recent: 'Recent',
+    areaOther: 'Other',
+    noMatches: 'No exercises match',
+    ticked: 'Ticked',
     bodyAreaTitle: 'Body area',
     bodyAreaNone: 'None',
     bodyAreas: {

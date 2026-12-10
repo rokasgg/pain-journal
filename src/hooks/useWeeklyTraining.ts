@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 
 import { useExerciseLogHistory } from '@/hooks/useExerciseLogs';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
-import { weeklyTrainingProgress } from '@/lib/trainingInsights';
+import { acornCount, weeklyTrainingProgress } from '@/lib/trainingInsights';
 import { useToday } from '@/store/useTodayStore';
 import { useTrainingStore } from '@/store/useTrainingStore';
 import { haptics } from '@/utils/haptics';
@@ -36,4 +36,14 @@ export function useWeeklyTraining({ celebrate = false }: { celebrate?: boolean }
   };
 
   return { progress, goal, setGoal };
+}
+
+// Acorns collected: weeks in which the weekly goal was reached, over the last
+// year of logs. Kept next to the weekly progress so Home can show it later.
+export function useAcornCount() {
+  const { logs, isLoading } = useExerciseLogHistory(365);
+  const { profile } = useProfile();
+  const goal = profile?.weekly_training_goal ?? 3;
+  const count = useMemo(() => acornCount(logs, goal), [logs, goal]);
+  return { acornCount: count, isLoading };
 }

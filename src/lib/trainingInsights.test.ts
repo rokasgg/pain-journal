@@ -1,6 +1,7 @@
 import type { ExerciseLog } from '@/types/database.types';
 
 import {
+  acornCount,
   exerciseProgress,
   trainingReliefSummary,
   trainingVsRestNextDayPain,
@@ -35,6 +36,31 @@ function log(day: string, overrides: Partial<ExerciseLog> = {}): ExerciseLog {
     ...overrides,
   };
 }
+
+describe('acornCount', () => {
+  it('counts weeks that reached the goal, once each', () => {
+    const logs = [
+      // Mon Oct 5 week: 3 distinct days (two logs on one day count once) -> acorn
+      log('2026-10-05'), log('2026-10-05'), log('2026-10-07'), log('2026-10-09'),
+      // Mon Sep 28 week: only 2 days -> none
+      log('2026-09-29'), log('2026-09-30'),
+      // This week: 3 days (Sun counts with its Monday week) -> acorn
+      log('2026-10-12'), log('2026-10-14'), log('2026-10-18'),
+    ];
+    expect(acornCount(logs, 3)).toBe(2);
+  });
+
+  it('ignores skipped sessions and an empty history', () => {
+    expect(acornCount([], 3)).toBe(0);
+    const skipped = [log('2026-10-12', { status: 'SKIPPED' }), log('2026-10-13', { status: 'SKIPPED' })];
+    expect(acornCount(skipped, 2)).toBe(0);
+  });
+
+  it('does not let a week boundary merge days', () => {
+    // Sun Oct 11 and Mon Oct 12 are different weeks.
+    expect(acornCount([log('2026-10-11'), log('2026-10-12')], 2)).toBe(0);
+  });
+});
 
 describe('weeklyTrainingProgress', () => {
   it('counts distinct days this week and ignores SKIPPED', () => {

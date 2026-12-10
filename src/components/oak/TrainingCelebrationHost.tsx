@@ -30,6 +30,9 @@ export function TrainingCelebrationHost() {
           sessions={celebration.sessions}
           goal={celebration.goal}
           counted={celebration.counted}
+          goalReached={celebration.goalReached}
+          acorns={celebration.acorns}
+          painDrop={celebration.painDrop}
           onDone={hide}
         />
       </View>

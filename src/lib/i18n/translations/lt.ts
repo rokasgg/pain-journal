@@ -2,6 +2,7 @@ import type { en } from './en';
 
 export const lt: typeof en = {
   common: {
+    clear: 'Išvalyti',
     notAnswered: 'Neatsakyta',
     typeToConfirm: 'Norėdami patvirtinti, įveskite {{phrase}}',
     close: 'Uždaryti',
@@ -145,8 +146,15 @@ export const lt: typeof en = {
     watered: 'Palaistyta!',
     wateredBody: 'Treniruotė atlikta. {{stage}} viską išgėrė.',
     alreadyWatered: 'Šiandien jau palaistyta. Ąžuolas auga kartą per dieną.',
-    weekProgress: 'Šią savaitę treniruotasi {{count}} d. iš {{total}}',
-    weekGoalMet: 'Savaitės tikslas pasiektas 🎉 {{count}} iš {{total}}',
+    painDrop: 'Skausmas {{before}} → {{after}}, šaunu.',
+    goalReachedTitle: 'Savaitės tikslas pasiektas',
+    goalReachedBody: '{{count}} iš {{total}} treniruočių · jūsų ąžuolas užaugino naują gilę',
+    acornsCollected: 'Surinkta gilių: {{count}}',
+    acornsCollectedOne: 'Surinkta gilių: {{count}}',
+    moreToGoal: 'Dar {{count}} iki savaitės tikslo',
+    aboveGoal: 'Virš tikslo: {{count}} iš {{total}}',
+    dropsA11y: '{{done}} iš {{goal}} treniruočių',
+    acornA11y: 'Nauja gilė',
     tapToSkip: 'Bakstelėkite, kad praleistumėte',
   },
   dev: {
@@ -1369,6 +1377,11 @@ export const lt: typeof en = {
     minutes: '{{m}} min.',
   },
   training: {
+    searchPlaceholder: 'Ieškoti pratimo',
+    recent: 'Neseniai',
+    areaOther: 'Kita',
+    noMatches: 'Pratimų nerasta',
+    ticked: 'Pažymėta',
     bodyAreaTitle: 'Kūno dalis',
     bodyAreaNone: 'Nėra',
     bodyAreas: {

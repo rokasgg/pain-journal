@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import {
 } from '@/components/training/TrainingLogBody';
 import { useExercises } from '@/hooks/useExercises';
 import { useCreateExerciseLog, useExerciseLogHistory, useTodayTrainingLog } from '@/hooks/useExerciseLogs';
+import { useAcornCount } from '@/hooks/useWeeklyTraining';
 import { useKeepFocusedInputVisible } from '@/hooks/useKeepFocusedInputVisible';
 import { useOakStage } from '@/hooks/useOakStage';
 import { useProfile } from '@/hooks/useProfile';
@@ -41,6 +42,7 @@ export default function TrainingLogScreen() {
   const { profile } = useProfile();
   const { logs: recentLogs, isLoading: logsLoading } = useExerciseLogHistory(84);
   const { log: todayLog, isLoading: todayLoading } = useTodayTrainingLog();
+  const { acornCount: acornsBefore, isLoading: acornsLoading } = useAcornCount();
   const today = useToday();
   const weeklyGoal = profile?.weekly_training_goal ?? 3;
 
@@ -56,7 +58,8 @@ export default function TrainingLogScreen() {
     if (preset) setForm({ ...form, draft: applyPreset(form.draft, preset.exercise_ids) });
   }
 
-  const canSave = form.draft.ticked.some((id) => exercises.some((exercise) => exercise.id === id));
+  const tickedCount = form.draft.ticked.filter((id) => exercises.some((exercise) => exercise.id === id)).length;
+  const canSave = tickedCount > 0;
 
   const handleSave = async () => {
     const insert = buildTrainingInsert(form, exercises, presets);
@@ -70,6 +73,9 @@ export default function TrainingLogScreen() {
       weekCountBefore: weekLoaded ? weeklyTrainingProgress(recentLogs, weeklyGoal, today).count : null,
       goal: weeklyGoal,
       wateredToday: todayLog !== null,
+      painBefore: form.painBefore,
+      painAfter: form.painAfter,
+      acornsBefore: acornsLoading ? null : acornsBefore,
     });
     setIsSaving(true);
     const { error } = await createLog.mutateAsync(insert);
@@ -82,7 +88,9 @@ export default function TrainingLogScreen() {
     // The oak celebration replaced the success toast. Show it first, then
     // pop underneath it (same order as the check-in celebration).
     useTrainingCelebrationStore.getState().show(celebration);
-    router.back();
+    // Home, not back to the exercise list: the celebration plays over it and
+    // the week's progress is right there.
+    router.dismissTo('/' as Href);
   };
 
   return (
@@ -107,7 +115,9 @@ export default function TrainingLogScreen() {
           {isSaving ? (
             <ActivityIndicator color={colors.white} />
           ) : (
-            <Text className="text-nav text-white">{t('training.save')}</Text>
+            <Text className="text-nav text-white">
+              {tickedCount > 0 ? `${t('training.save')} · ${tickedCount}` : t('training.save')}
+            </Text>
           )}
         </Pressable>
         {!canSave && <Text className="text-center text-caption text-gray">{t('training.tickAtLeastOne')}</Text>}

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -12,29 +11,33 @@ import Animated, {
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
+import { ACORN_CAP_CENTER, AcornGlyph, AcornShape } from '@/components/oak/AcornGlyph';
 import { AnimatedG, gMatrixProps, pivotMatrix, useOakAnimValues } from '@/components/oak/oakAnim';
-import { OAK_STAGES, type OakPoint, type OakWateringLayout } from '@/components/oak/oakConfig';
+import { acornLanding, NEW_ACORN_SPOTS, OAK_STAGES, type OakPoint, type OakWateringLayout } from '@/components/oak/oakConfig';
 import { settle, startIdle, startReaction, startSettledLoops, timing } from '@/components/oak/oakTimeline';
 import { OAK_STAGE_COMPONENTS } from '@/components/oak/stages';
+import { DROP_COLOR, DROP_PATH, WeeklyDrops } from '@/components/oak/WeeklyDrops';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import type { OakStage } from '@/lib/oak';
-import { colors } from '@/lib/theme';
 import { haptics } from '@/utils/haptics';
 
-// The only new colours: the soft-blue watering can and its drops.
+// The only new colours: the soft-blue watering can, and the acorn's glow.
 const CAN_BODY = '#8AB0C4';
 const CAN_RIM = '#5E8AA0';
-const DROP_COLOR = '#6FA8C8';
-const DROP_PATH = 'M0 -4 C1.8 -1.6 3 0.4 3 2 A3 3 0 0 1 -3 2 C-3 0.4 -1.8 -1.6 0 -4 Z';
+const ACORN_GLOW = '#F6D98B';
 
 const CANVAS_WIDTH = 150;
 const CANVAS_HEIGHT = 160;
 const WET_PEAK = 0.85;
 const WET_REST = 0.45;
 
-// Timeline, ms from start (~2.7 s, then the idle loop).
+// Timeline, ms from start. The watering part is unchanged (the can is gone at
+// 2100). Then, after a short pause, the newest weekly drop bursts in on its
+// own and the rest of the row fills in. A goal-reaching workout then gives
+// the tree a breath and an acorn appears on it and falls to the ground, before
+// the text; any other one goes straight to the text.
 const T = {
   canIn: 100,
   canInDuration: 360,
@@ -49,10 +52,31 @@ const T = {
   squash: 1850,
   canOut: 1850,
   canOutDuration: 250,
-  title: 2100,
-  subtitle: 2250,
-  card: 2400,
-  end: 2700,
+  // After a little pause the row fills in (the earlier drops), then the newest
+  // drop bursts in last.
+  rest: 2500,
+  fill: 2950,
+  restDuration: 350,
+  burstDuration: 800,
+  breathDuration: 600,
+  acornAppearDuration: 300,
+  fallDuration: 450,
+  glowDuration: 900,
+  textStagger: 150,
+  textPlain: 3500,
+  continuePlain: 3950,
+  // Goal reached: the acorn comes first (breath, appears, hangs, falls, lands),
+  // then the drops fill in and the newest bursts, then the text.
+  goal: {
+    breath: 2500,
+    acorn: 3000,
+    fall: 3450,
+    land: 3900,
+    rest: 4300,
+    fill: 4750,
+    text: 5150,
+    end: 5950,
+  },
 } as const;
 
 const EASE_OUT = Easing.out(Easing.cubic);
@@ -123,41 +147,100 @@ function useRiseStyle(value: SharedValue<number>) {
   }));
 }
 
-// One drop per watering this stage needs. The filled layer is mounted on top
-// of a stable outline (never a className swap; see the NativeWind gotcha).
-// The newly earned one pops in with a spring at the end.
-function ProgressDrop({ filled, isNew, pop }: { filled: boolean; isNew: boolean; pop: SharedValue<number> }) {
-  const popStyle = useAnimatedStyle(() => ({ opacity: pop.get() > 0 ? 1 : 0, transform: [{ scale: pop.get() }] }));
+// The new weekly acorn. It appears on the tree at NEW_ACORN_SPOTS (percent of
+// the tree image), hangs a moment, then falls to the ground beside the trunk
+// (a small arc, a bounce, a warm glow where it lands) and stays there. It is
+// drawn inside the tree's own <Svg>, with the same mechanism as the can and the
+// oak's acorns: an AnimatedG driven by a matrix. It only moves while the tree
+// is still (the idle sway starts after the moment ends), and once it has
+// landed it rests on the ground, which never moves.
+function NewAcorn({
+  stage,
+  scale,
+  opacity,
+  fallX,
+  fallY,
+  bounce,
+  glow,
+}: {
+  stage: OakStage;
+  scale: SharedValue<number>;
+  opacity: SharedValue<number>;
+  fallX: SharedValue<number>;
+  fallY: SharedValue<number>;
+  /** Extra lift in canvas units (negative = up) for the bounce on landing. */
+  bounce: SharedValue<number>;
+  glow: SharedValue<number>;
+}) {
+  const spot = NEW_ACORN_SPOTS[stage];
+  const sx = (spot.x / 100) * CANVAS_WIDTH;
+  const sy = (spot.y / 100) * CANVAS_HEIGHT;
+  const land = acornLanding(stage);
+
+  const acornProps = useAnimatedProps(() => {
+    const size = scale.get();
+    const x = sx + (land.x - sx) * fallX.get();
+    const y = sy + (land.y - sy) * fallY.get() + bounce.get();
+    // It tips over a little as it falls and rests on its side.
+    return gMatrixProps(
+      pivotMatrix(ACORN_CAP_CENTER.x, ACORN_CAP_CENTER.y, -50 * fallX.get(), size, size, x, y),
+      opacity.get(),
+    );
+  });
+  // Where it lands: 0 → 0.8 → 0 while it swells from 0.3 to 1.6.
+  const glowProps = useAnimatedProps(() => {
+    const g = glow.get();
+    const alpha = g <= 0 ? 0 : g < 0.3 ? (g / 0.3) * 0.8 : 0.8 * (1 - (g - 0.3) / 0.7);
+    const size = 0.3 + 1.3 * g;
+    return gMatrixProps(pivotMatrix(0, 0, 0, size, size, land.x, land.y), alpha);
+  });
+
   return (
-    <View className="h-5 w-5 items-center justify-center">
-      <Ionicons name="water-outline" size={18} color={colors.gray} />
-      {filled && (
-        <Animated.View className="absolute inset-0 items-center justify-center" style={isNew ? popStyle : undefined}>
-          <Ionicons name="water" size={18} color={DROP_COLOR} />
-        </Animated.View>
-      )}
-    </View>
+    <>
+      <AnimatedG animatedProps={glowProps}>
+        <Circle cx={0} cy={0} r={9} fill={ACORN_GLOW} />
+      </AnimatedG>
+      <AnimatedG animatedProps={acornProps}>
+        <AcornShape />
+      </AnimatedG>
+    </>
   );
 }
 
 export interface WateringCelebrationProps {
   /** The one oak's stage (from check-in days). Watering never changes it. */
   stage: OakStage;
-  /** Training days this week after this workout; null hides the weekly card. */
+  /** Training days this week after this workout; null hides the drops. */
   sessions: number | null;
   /** The weekly training goal (profiles.weekly_training_goal). */
   goal: number;
-  /** True when this workout added a training day (its drop pops in). */
+  /** True when this workout added a training day (its drop fills in). */
   counted: boolean;
+  /** This workout reached the weekly goal: grows the new acorn. */
+  goalReached?: boolean;
+  /** Acorns collected after this workout, for the pill; null hides the pill. */
+  acorns?: number | null;
+  /** Pain before/after, only when it dropped: one warm line under the title. */
+  painDrop?: { before: number; after: number } | null;
   onDone: () => void;
 }
 
 // After a logged workout: the can tips in, five drops water the soil, the
-// oak reacts, then "Watered!" and this week's training days against the
-// weekly goal (one drop each). The oak's stage comes from check-in days, so
-// watering never grows it. Everything animates on the UI thread; the only JS
-// work is the haptic timers and one `done` flag. Tap anywhere to skip.
-export function WateringCelebration({ stage: oakStage, sessions, goal, counted, onDone }: WateringCelebrationProps) {
+// oak reacts. Then, once the can has gone, this week's newest drop fills; a
+// workout that reaches the weekly goal also gives the tree a breath and grows
+// a new acorn, before the text fades in. The oak's stage comes from check-in
+// days, so watering never grows it. Everything animates on the UI thread; the
+// only JS work is the haptic timers and one `done` flag. Tap anywhere to skip.
+export function WateringCelebration({
+  stage: oakStage,
+  sessions,
+  goal,
+  counted,
+  goalReached = false,
+  acorns = null,
+  painDrop = null,
+  onDone,
+}: WateringCelebrationProps) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -178,9 +261,18 @@ export function WateringCelebration({ stage: oakStage, sessions, goal, counted, 
   const splash2 = useSharedValue(0);
   const titleIn = useSharedValue(0);
   const subtitleIn = useSharedValue(0);
-  const cardIn = useSharedValue(0);
+  const pillIn = useSharedValue(0);
   const continueIn = useSharedValue(0);
-  const pop = useSharedValue(0);
+  const restIn = useSharedValue(0);
+  const reveal = useSharedValue(0.6);
+  const burst = useSharedValue(0);
+  const breath = useSharedValue(1);
+  const acornScale = useSharedValue(0);
+  const acornOpacity = useSharedValue(1);
+  const acornGlow = useSharedValue(0);
+  const fallX = useSharedValue(0);
+  const fallY = useSharedValue(0);
+  const acornBounce = useSharedValue(0);
   const drops = [drop0, drop1, drop2, drop3, drop4];
   const splashes = [splash0, splash1, splash2];
 
@@ -190,11 +282,20 @@ export function WateringCelebration({ stage: oakStage, sessions, goal, counted, 
 
   const titleStyle = useRiseStyle(titleIn);
   const subtitleStyle = useRiseStyle(subtitleIn);
-  const cardStyle = useRiseStyle(cardIn);
+  const pillStyle = useRiseStyle(pillIn);
   const continueStyle = useAnimatedStyle(() => ({ opacity: continueIn.get() }));
+  const breathStyle = useAnimatedStyle(() => ({ transform: [{ scale: breath.get() }] }));
 
-  // Jump every value to its end state. Used by tap-to-skip, by the end of
-  // the timeline's JS side, and straight away under Reduce Motion.
+  // The newest drop only animates when this workout added a day.
+  const animateNewest = counted && sessions !== null && sessions > 0;
+  // When each post-watering step starts. The acorn comes before the drops.
+  const at = goalReached
+    ? T.goal
+    : { rest: T.rest, fill: T.fill, breath: 0, acorn: 0, fall: 0, land: 0, text: T.textPlain, end: T.continuePlain };
+  const textAt = at.text;
+
+  // Jump every value to its end state. Used by tap-to-skip, and straight away
+  // under Reduce Motion.
   const finish = (withLoops: boolean) => {
     if (finishedRef.current) return;
     finishedRef.current = true;
@@ -204,15 +305,34 @@ export function WateringCelebration({ stage: oakStage, sessions, goal, counted, 
     canSlide.set(0);
     canTilt.set(0);
     [...drops, ...splashes].forEach((value) => value.set(1));
-    [titleIn, subtitleIn, cardIn, continueIn, pop].forEach((value) => value.set(1));
+    [titleIn, subtitleIn, pillIn, continueIn].forEach((value) => value.set(1));
+    restIn.set(1);
+    reveal.set(1);
+    burst.set(1);
+    breath.set(1);
+    acornScale.set(1);
+    acornOpacity.set(1);
+    acornGlow.set(0);
+    fallX.set(1);
+    fallY.set(1);
+    acornBounce.set(0);
     if (withLoops) startSettledLoops(anim, stage.reaction);
-    haptics.success();
     setDone(true);
   };
 
   useEffect(() => {
     if (reduceMotion) {
+      // No breath, glow or spring: the end state, with the acorn and the text
+      // fading in.
       finish(false);
+      restIn.set(0);
+      restIn.set(timing(1, 300));
+      [titleIn, subtitleIn, pillIn].forEach((value, index) => {
+        value.set(0);
+        value.set(withDelay(150 * index, timing(1, 300)));
+      });
+      acornOpacity.set(0);
+      acornOpacity.set(timing(1, 300));
       return;
     }
 
@@ -244,20 +364,54 @@ export function WateringCelebration({ stage: oakStage, sessions, goal, counted, 
     startReaction(anim, stage.reaction, T.reaction);
     anim.bodyScaleX.set(withDelay(T.squash, withSequence(timing(1.05, 150), timing(0.97, 200), timing(1, 250))));
     anim.bodyScaleY.set(withDelay(T.squash, withSequence(timing(0.95, 150), timing(1.05, 200), timing(1, 250))));
-    titleIn.set(withDelay(T.title, timing(1, 450, EASE_OUT)));
-    subtitleIn.set(withDelay(T.subtitle, timing(1, 450, EASE_OUT)));
-    cardIn.set(withDelay(T.card, timing(1, 300, EASE_OUT)));
-    continueIn.set(withDelay(T.end, timing(1, 250)));
-    pop.set(withDelay(T.end, withSpring(1, { damping: 8, stiffness: 240 })));
-    startIdle(anim, T.end);
+
+    // After a short pause the row fills in (earlier drops and outlines); then
+    // the newest drop pops in last (scale 0.6 → 1.15 → 1) with a halo and sparks.
+    restIn.set(withDelay(at.rest, timing(1, T.restDuration, EASE_OUT)));
+    if (animateNewest) {
+      reveal.set(
+        withDelay(at.fill, withSequence(timing(1.15, 150, EASE_OUT), withSpring(1, { damping: 10, stiffness: 260 }))),
+      );
+      burst.set(withDelay(at.fill, timing(1, T.burstDuration, EASE_OUT)));
+    } else {
+      reveal.set(1);
+      restIn.set(withDelay(at.rest, timing(1, T.restDuration, EASE_OUT)));
+    }
+
+    if (goalReached) {
+      // A gentle breath, then the acorn appears on the tree (scale 0 → 1.2 → 1
+      // from its cap), hangs a moment and falls to the ground in an arc, bounces
+      // once and glows where it lands.
+      breath.set(
+        withDelay(at.breath, withSequence(timing(1.03, T.breathDuration / 2), timing(1, T.breathDuration / 2))),
+      );
+      acornScale.set(
+        withDelay(
+          at.acorn,
+          withSequence(timing(1.2, T.acornAppearDuration, EASE_OUT), withSpring(1, { damping: 8, stiffness: 220 })),
+        ),
+      );
+      fallX.set(withDelay(at.fall, timing(1, T.fallDuration, Easing.out(Easing.quad))));
+      fallY.set(withDelay(at.fall, timing(1, T.fallDuration, Easing.in(Easing.quad))));
+      acornBounce.set(withDelay(at.land, withSequence(timing(-3, 110, EASE_OUT), timing(0, 110, Easing.in(Easing.quad)))));
+      acornGlow.set(withDelay(at.land, timing(1, T.glowDuration, EASE_OUT)));
+    }
+
+    titleIn.set(withDelay(textAt, timing(1, 400, EASE_OUT)));
+    subtitleIn.set(withDelay(textAt + T.textStagger, timing(1, 400, EASE_OUT)));
+    pillIn.set(withDelay(textAt + 2 * T.textStagger, timing(1, 400, EASE_OUT)));
+    const end = at.end;
+    continueIn.set(withDelay(end, timing(1, 250)));
+    startIdle(anim, end);
 
     timers.current = [
       ...T.drops.map((at) => setTimeout(() => haptics.waterDrop(), at + T.dropDuration)),
+      ...(animateNewest ? [setTimeout(() => haptics.waterDrop(), at.fill)] : []),
+      ...(goalReached ? [setTimeout(() => haptics.success(), at.land)] : []),
       setTimeout(() => {
         finishedRef.current = true;
-        haptics.success();
         setDone(true);
-      }, T.end),
+      }, end),
     ];
     return () => timers.current.forEach(clearTimeout);
     // Mounted fresh per celebration; the sequence runs once.
@@ -266,72 +420,109 @@ export function WateringCelebration({ stage: oakStage, sessions, goal, counted, 
 
   const handlePress = () => (done ? onDone() : finish(true));
 
+  const svgWidth = Math.min(width - 48, goalReached ? 230 : 300);
+  const svgHeight = (svgWidth * CANVAS_HEIGHT) / CANVAS_WIDTH;
   const stageName = t(stage.nameKey);
-  // One drop per goal day, or more once the goal is beaten.
-  const dropCount = sessions === null ? 0 : Math.max(goal, sessions);
-  const newIndex = counted && sessions !== null && sessions > 0 ? sessions - 1 : null;
-  const svgWidth = Math.min(width - 48, 300);
+
+  let title = t('oakCelebration.watered');
+  let subtitle: string;
+  if (goalReached && sessions !== null) {
+    title = t('oakCelebration.goalReachedTitle');
+    subtitle = t('oakCelebration.goalReachedBody', { count: sessions, total: goal });
+  } else if (sessions !== null && sessions > goal) {
+    subtitle = t('oakCelebration.aboveGoal', { count: sessions, total: goal });
+  } else if (!counted) {
+    subtitle = t('oakCelebration.alreadyWatered');
+  } else if (sessions === null) {
+    subtitle = t('oakCelebration.wateredBody', { stage: stageName });
+  } else {
+    subtitle = t('oakCelebration.moreToGoal', { count: Math.max(0, goal - sessions) });
+  }
+  const pillText =
+    goalReached && acorns !== null
+      ? t(acorns === 1 ? 'oakCelebration.acornsCollectedOne' : 'oakCelebration.acornsCollected', { count: acorns })
+      : null;
 
   return (
     <Pressable
       onPress={handlePress}
-      accessibilityLabel={t('oakCelebration.watered')}
+      accessibilityLabel={title}
       accessibilityHint={done ? undefined : t('oakCelebration.tapToSkip')}
       className="flex-1 items-center justify-between px-6"
     >
-      <View className="w-full flex-1 items-center justify-center gap-3">
-        <Svg
-          width={svgWidth}
-          height={(svgWidth * CANVAS_HEIGHT) / CANVAS_WIDTH}
-          viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
-        >
-          <Stage anim={anim} />
-          {!reduceMotion && (
-            <>
-              {splashes.map((value, index) => (
-                <SplashRing key={index} progress={value} at={layout.dropTo} />
-              ))}
-              {drops.map((value, index) => (
-                <Drop key={index} progress={value} from={layout.dropFrom} to={layout.dropTo} />
-              ))}
-              <WateringCan layout={layout} slide={canSlide} tilt={canTilt} />
-            </>
-          )}
-        </Svg>
-
-        <Text className="text-label font-semibold uppercase tracking-wide text-accent dark:text-primaryDark">
-          {stageName}
-        </Text>
-        <Animated.View style={titleStyle}>
-          <Text className="text-center text-title text-black dark:text-white">{t('oakCelebration.watered')}</Text>
-        </Animated.View>
-        <Animated.View style={subtitleStyle}>
-          <Text className="text-center text-body text-gray">
-            {counted ? t('oakCelebration.wateredBody', { stage: stageName }) : t('oakCelebration.alreadyWatered')}
-          </Text>
+      <View className="w-full flex-1 items-center justify-center">
+        {/* The tree breathes as one piece with the acorn that grows on it. */}
+        <Animated.View style={[{ width: svgWidth, height: svgHeight, transformOrigin: '50% 100%' }, breathStyle]}>
+          <Svg width={svgWidth} height={svgHeight} viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}>
+            <Stage anim={anim} />
+            {goalReached && (
+              <NewAcorn
+                stage={oakStage}
+                scale={acornScale}
+                opacity={acornOpacity}
+                fallX={fallX}
+                fallY={fallY}
+                bounce={acornBounce}
+                glow={acornGlow}
+              />
+            )}
+            {!reduceMotion && (
+              <>
+                {splashes.map((value, index) => (
+                  <SplashRing key={index} progress={value} at={layout.dropTo} />
+                ))}
+                {drops.map((value, index) => (
+                  <Drop key={index} progress={value} from={layout.dropFrom} to={layout.dropTo} />
+                ))}
+                <WateringCan layout={layout} slide={canSlide} tilt={canTilt} />
+              </>
+            )}
+          </Svg>
         </Animated.View>
 
         {sessions !== null && (
-          <Animated.View style={cardStyle} className="mt-2 w-full gap-3 rounded-3xl bg-surface p-5 dark:bg-surfaceDark">
-            <View className="flex-row flex-wrap justify-center gap-1.5">
-              {Array.from({ length: dropCount }, (_, index) => (
-                <ProgressDrop key={index} filled={index < sessions} isNew={index === newIndex} pop={pop} />
-              ))}
-            </View>
-            <Text className="text-center text-label text-ink dark:text-white">
-              {sessions >= goal
-                ? t('oakCelebration.weekGoalMet', { count: sessions, total: goal })
-                : t('oakCelebration.weekProgress', { count: sessions, total: goal })}
-            </Text>
-          </Animated.View>
+          <View style={{ marginTop: 20 }}>
+            <WeeklyDrops
+              done={sessions}
+              goal={goal}
+              reveal={animateNewest ? reveal : undefined}
+              burst={animateNewest ? burst : undefined}
+              rest={restIn}
+            />
+          </View>
         )}
+
+        <View className="mt-6 items-center gap-2">
+          <Animated.View style={titleStyle}>
+            <Text className="text-center text-[28px] font-bold text-black dark:text-white">{title}</Text>
+          </Animated.View>
+          <Animated.View style={subtitleStyle}>
+            <Text className="text-center text-body text-inkSecondary dark:text-gray">{subtitle}</Text>
+          </Animated.View>
+          {painDrop && (
+            <Animated.View style={subtitleStyle}>
+              <Text className="text-center text-label text-accent dark:text-primaryDark">
+                {t('oakCelebration.painDrop', { before: painDrop.before, after: painDrop.after })}
+              </Text>
+            </Animated.View>
+          )}
+          {pillText && (
+            <Animated.View
+              style={pillStyle}
+              className="mt-1 flex-row items-center gap-2 rounded-full bg-[#F3EBDD] px-3.5 py-2 dark:bg-[#2A2117]"
+            >
+              <AcornGlyph height={16} />
+              <Text className="text-label font-semibold text-[#6A4A33] dark:text-[#E3C7A6]">{pillText}</Text>
+            </Animated.View>
+          )}
+        </View>
       </View>
 
       <Animated.View style={continueStyle} className="w-full" pointerEvents={done ? 'auto' : 'none'}>
         <Pressable
           onPress={onDone}
           accessibilityRole="button"
-          className="items-center rounded-2xl bg-primary py-4 active:opacity-90 dark:bg-primaryDark"
+          className="h-14 items-center justify-center rounded-[18px] bg-primary active:opacity-90 dark:bg-primaryDark"
         >
           <Text className="text-nav text-white">{t('celebration.continue')}</Text>
         </Pressable>
